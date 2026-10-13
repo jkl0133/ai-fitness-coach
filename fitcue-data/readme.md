@@ -18,6 +18,8 @@ pip install -r requirements.txt
 
 | 파일 | 역할 | 입력 | 출력 |
 |---|---|---|---|
+| `pose_utils.py` | **핵심 계산 모듈**: 각도 계산, 가시성 기준, 반복 감지(실시간 가능). cv2·mediapipe 불필요 | 좌표 | 각도·반복 결과 |
+| `test_pose_utils.py` | `pose_utils.py` 검증 테스트 (`python test_pose_utils.py`). 앱으로 이식한 코드도 같은 값이 나와야 함 | – | 통과/실패 |
 | `step1_landmarks.py` | 설치·동작 확인용. 랜드마크 33개를 영상에 표시 (분석에는 불필요) | 영상 | 화면 표시 |
 | `step2_angle.py` | 무릎·고관절·발목·몸통 기울기 계산 및 화면 표시 | 영상 | `angles.csv` |
 | `step3_analyze.py` | 각도 그래프, 반복 횟수 카운트, 회차별 ROM | `angles.csv` | `angles_plot.png`, `rep_summary.csv` |
@@ -57,7 +59,7 @@ stability/
 | Ankle | 무릎–발목–발끝 내각 | |
 | Trunk | 엉덩이→어깨 벡터와 수직선의 각 | 0° = 곧게 섬, 방향 구분 없음 |
 
-- 모든 각도는 **내각**(직선 = 180°)입니다.
+- 모든 각도는 **내각**(직선 = 180°)입니다. 굴곡각(180° − 내각)이 필요하면 변환합니다. (팀 기준 확정 필요)
 - 좌우 중 가시성(visibility) 합이 큰 쪽을 자동으로 선택합니다.
 - 필요한 관절의 가시성이 0.5 미만이면 해당 각도는 빈칸으로 저장됩니다.
 

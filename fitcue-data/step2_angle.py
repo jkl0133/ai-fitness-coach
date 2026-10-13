@@ -10,64 +10,23 @@ import numpy as np
 import pandas as pd
 import mediapipe as mp
 
+import pose_utils as pu
+
 SOURCE = "squat.mp4"
 DISPLAY_H = 900
-VIS = 0.5
+VIS = pu.VIS_THRESHOLD
 OUT_CSV = "angles.csv"
 
 mp_pose = mp.solutions.pose
 mp_draw = mp.solutions.drawing_utils
-PL = mp_pose.PoseLandmark
-
-LEFT = dict(shoulder=PL.LEFT_SHOULDER.value, hip=PL.LEFT_HIP.value,
-            knee=PL.LEFT_KNEE.value, ankle=PL.LEFT_ANKLE.value,
-            toe=PL.LEFT_FOOT_INDEX.value)
-RIGHT = dict(shoulder=PL.RIGHT_SHOULDER.value, hip=PL.RIGHT_HIP.value,
-             knee=PL.RIGHT_KNEE.value, ankle=PL.RIGHT_ANKLE.value,
-             toe=PL.RIGHT_FOOT_INDEX.value)
 
 COLORS = {"Knee": (0, 255, 0), "Hip": (0, 255, 255),
           "Ankle": (0, 165, 255), "Trunk": (255, 0, 255)}
 
-# 각도별로 필요한 관절
-NEEDS = {
-    "Knee": ("hip", "knee", "ankle"),
-    "Hip": ("shoulder", "hip", "knee"),
-    "Ankle": ("knee", "ankle", "toe"),
-    "Trunk": ("shoulder", "hip"),
-}
-
-
-def calculate_angle(a, b, c):
-    """b를 꼭짓점으로 하는 내각(직선=180°)"""
-    a, b, c = map(np.asarray, (a, b, c))
-    v1, v2 = a - b, c - b
-    n = np.linalg.norm(v1) * np.linalg.norm(v2)
-    if n == 0:
-        return np.nan
-    cos = np.dot(v1, v2) / n
-    return float(np.degrees(np.arccos(np.clip(cos, -1, 1))))
-
-
-def angle_from_vertical(top, bottom):
-    """bottom->top 벡터가 수직(위쪽)과 이루는 각 (0°=곧게 섬)"""
-    v = np.asarray(top) - np.asarray(bottom)
-    n = np.linalg.norm(v)
-    if n == 0:
-        return np.nan
-    up = np.array([0.0, -1.0])
-    return float(np.degrees(np.arccos(np.clip(np.dot(v, up) / n, -1, 1))))
-
-
 def get_point(landmarks, idx, w, h):
+    """MediaPipe 정규화 좌표(0~1) -> 픽셀 좌표 (x*가로, y*세로), visibility 함께 반환"""
     lm = landmarks[idx]
     return np.array([lm.x * w, lm.y * h]), lm.visibility
-
-
-def pick_side(lms):
-    def score(side):
-        return sum(lms[side[k]].visibility for k in ("shoulder", "hip", "knee", "ankle"))
-    return ("left", LEFT) if score(LEFT) >= score(RIGHT) else ("right", RIGHT)
 
 
 def put_label(frame, text, pt, color, offset=(20, -15)):
@@ -114,7 +73,8 @@ with mp_pose.Pose(model_complexity=1, min_detection_confidence=0.5,
         if res.pose_landmarks:
             lms = res.pose_landmarks.landmark
             mp_draw.draw_landmarks(frame, res.pose_landmarks, mp_pose.POSE_CONNECTIONS)
-            side_name, S = pick_side(lms)
+            side_name = pu.pick_side([lm.visibility for lm in lms])
+            S = pu.LANDMARKS[side_name]
             P, V = {}, {}
             for k, idx in S.items():
                 P[k], V[k] = get_point(lms, idx, w, h)
@@ -123,18 +83,8 @@ with mp_pose.Pose(model_complexity=1, min_detection_confidence=0.5,
             for k in ("shoulder", "hip", "knee", "ankle"):
                 row[f"vis_{k}"] = round(float(V[k]), 3)
 
-            def ok_for(name):
-                return all(V[j] >= VIS for j in NEEDS[name])
-
-            vals = {}
-            if ok_for("Knee"):
-                vals["Knee"] = calculate_angle(P["hip"], P["knee"], P["ankle"])
-            if ok_for("Hip"):
-                vals["Hip"] = calculate_angle(P["shoulder"], P["hip"], P["knee"])
-            if ok_for("Ankle"):
-                vals["Ankle"] = calculate_angle(P["knee"], P["ankle"], P["toe"])
-            if ok_for("Trunk"):
-                vals["Trunk"] = angle_from_vertical(P["shoulder"], P["hip"])
+            angles = pu.compute_angles(P, V, VIS)
+            vals = {name.capitalize(): val for name, val in angles.items() if not np.isnan(val)}
 
             anchor = {"Knee": P["knee"], "Hip": P["hip"], "Ankle": P["ankle"]}
             for name, val in vals.items():
