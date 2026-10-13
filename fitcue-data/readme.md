@@ -1,0 +1,100 @@
+# FitCue 데이터 처리·분석 (세부과제1)
+
+MediaPipe Pose Landmarker로 운동 영상에서 랜드마크를 추출하고, 관절 각도를 계산·분석하는 스크립트 모음입니다.
+현재는 **스쿼트 측면 영상**을 기준으로 합니다.
+
+## 환경
+
+- Python 3.10 ~ 3.11 권장
+- `mediapipe==0.10.14` 고정 (최신 버전은 `mp.solutions`가 없어 코드가 동작하지 않음)
+
+```bash
+python -m venv venv
+venv\Scripts\activate          # Windows PowerShell
+pip install -r requirements.txt
+```
+
+## 파일 구성
+
+| 파일 | 역할 | 입력 | 출력 |
+|---|---|---|---|
+| `step1_landmarks.py` | 설치·동작 확인용. 랜드마크 33개를 영상에 표시 (분석에는 불필요) | 영상 | 화면 표시 |
+| `step2_angle.py` | 무릎·고관절·발목·몸통 기울기 계산 및 화면 표시 | 영상 | `angles.csv` |
+| `step3_analyze.py` | 각도 그래프, 반복 횟수 카운트, 회차별 ROM | `angles.csv` | `angles_plot.png`, `rep_summary.csv` |
+| `step4_stability.py` | 조건별(조명·거리·각도) 안정성 비교 | `stability/*.csv` 또는 `angles.csv` | `stability_summary.csv` |
+
+## 실행 순서
+
+```
+영상 → step2 → angles.csv → step3 (그래프·반복·ROM)
+                         → step4 (안정성 비교)
+```
+
+1. 영상(`squat.mp4`)을 이 폴더에 둡니다. 다른 이름이면 `step2_angle.py`의 `SOURCE`를 수정합니다.
+2. `python step2_angle.py` — 영상 창에서 `q` 또는 `ESC`로 종료하면 `angles.csv`가 저장됩니다.
+3. `python step3_analyze.py` — 그래프와 회차별 요약이 생성됩니다.
+4. `python step4_stability.py` — 안정성 지표를 계산합니다.
+
+### 조건별 안정성 비교
+
+조명·거리·각도 등 **조건을 하나씩만 바꿔** 같은 동작을 촬영한 뒤, 각 영상의 `angles.csv`를 `stability/` 폴더에 조건이 드러나는 이름으로 넣고 `step4`를 실행합니다.
+
+```
+stability/
+├─ bright_2m_side.csv
+├─ dark_2m_side.csv
+└─ bright_3m_side.csv
+```
+
+`stability/`가 비어 있으면 `angles.csv` 하나만 분석합니다.
+
+## 각도 정의
+
+| 이름 | 계산 | 비고 |
+|---|---|---|
+| Knee | 엉덩이–무릎–발목 내각 | 서 있으면 약 180° |
+| Hip | 어깨–엉덩이–무릎 내각 | |
+| Ankle | 무릎–발목–발끝 내각 | |
+| Trunk | 엉덩이→어깨 벡터와 수직선의 각 | 0° = 곧게 섬, 방향 구분 없음 |
+
+- 모든 각도는 **내각**(직선 = 180°)입니다. 굴곡각(180° − 내각)이 필요하면 변환합니다. (팀 기준 확정 필요)
+- 좌우 중 가시성(visibility) 합이 큰 쪽을 자동으로 선택합니다.
+- 필요한 관절의 가시성이 0.5 미만이면 해당 각도는 빈칸으로 저장됩니다.
+
+## 출력 지표
+
+**`angles.csv`**: `frame, time_s, side, knee, hip, trunk, ankle, vis_shoulder, vis_hip, vis_knee, vis_ankle`
+
+**`rep_summary.csv`**: 회차별 시간, 최소 무릎각, 바닥 지점의 고관절·몸통·발목 각도, 최대 몸통 기울기
+
+**`stability_summary.csv`**
+
+| 지표 | 의미 | 좋은 방향 |
+|---|---|---|
+| `missing_pct` | 각도가 비어 있는 프레임 비율 | 낮을수록 |
+| `jitter_deg` | 프레임 간 각도 떨림 | 낮을수록 |
+| `reps` | 감지된 반복 횟수 (실제 횟수와 같아야 함) | 일치 |
+| `min_knee_mean` | 회차별 최소 무릎각 평균 | – |
+| `min_knee_std` | 회차별 최소 무릎각 표준편차 | 낮을수록 |
+
+## 조정 가능한 값
+
+| 값 | 위치 | 기본값 | 설명 |
+|---|---|---|---|
+| `SOURCE` | step2 | `squat_sample.mp4` | 입력 영상 |
+| `VIS` | step2 | 0.5 | 가시성 기준 |
+| `DOWN_TH` / `UP_TH` | step3, step4 | 130 / 160 | 반복 카운트 기준 (무릎 내각) |
+| `FPS` | step3 | 30 | 영상 fps (시간 축에만 영향) |
+
+## 주의사항
+
+- 측면에서 촬영해야 하며, 카메라에 가까운 쪽 다리의 값이 사용됩니다.
+- 2D 영상 기반이라 촬영 각도에 따라 각도가 실제와 다르게 보일 수 있습니다.
+- 영상·CSV·PNG 등 결과물은 `.gitignore`로 제외되어 저장소에 올라가지 않습니다. 공유가 필요한 데이터는 노션을 이용합니다.
+
+## 향후 계획
+
+- 조명·거리·각도별 안정성 테스트
+- 뒤꿈치 들림·앞뒤 흔들림 지표 (어깨–엉덩이 길이로 정규화)
+- 운동 5종별 기준 ROM 정리
+- 스마트폰 카메라 연동
