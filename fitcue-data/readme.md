@@ -83,7 +83,7 @@ stability/
 
 | 값 | 위치 | 기본값 | 설명 |
 |---|---|---|---|
-| `SOURCE` | step2 | `squat_sample.mp4` | 입력 영상 |
+| `SOURCE` | step2 | `squat.mp4` | 입력 영상 |
 | `VIS` | step2 | 0.5 | 가시성 기준 |
 | `DOWN_TH` / `UP_TH` | step3, step4 | 130 / 160 | 반복 카운트 기준 (무릎 내각) |
 | `FPS` | step3 | 30 | 영상 fps (시간 축에만 영향) |
