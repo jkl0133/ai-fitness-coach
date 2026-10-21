@@ -62,6 +62,34 @@ def test_rep_counter_ignores_nan():
     assert len(reps) == 1 and reps[0]["min_knee"] <= 105
 
 
+def test_vectors_file():
+    """test_vectors.json(이식 검증용 기준 값)이 현재 pose_utils 결과와 일치하는지 확인"""
+    import json
+    import os
+    if not os.path.exists("test_vectors.json"):
+        print("  (test_vectors.json 없음 - gen_test_vectors.py 실행 후 확인)")
+        return
+    tv = json.load(open("test_vectors.json", encoding="utf-8"))
+    for c in tv["angle_cases"]:
+        pts = {k: np.array(v, dtype=float) for k, v in c["points"].items()}
+        got = pu.compute_angles(pts, c["visibility"])
+        for name, exp in c["expected"].items():
+            if exp is None:
+                assert np.isnan(got[name]), (c["name"], name)
+            else:
+                assert abs(got[name] - exp) <= 0.05, (c["name"], name, got[name], exp)
+    for c in tv["side_cases"]:
+        assert pu.pick_side(c["visibility_by_index"]) == c["expected"], c["name"]
+    for c in tv["rep_counter_cases"]:
+        rc = pu.RepCounter(**c["params"])
+        reps = [r for r in (rc.update(float("nan") if v is None else float(v)) for v in c["knee_sequence"]) if r]
+        assert len(reps) == len(c["expected_reps"]), c["name"]
+        for r, e in zip(reps, c["expected_reps"]):
+            assert (r["rep"], r["start_frame"], r["end_frame"], r["min_frame"]) == \
+                   (e["rep"], e["start_frame"], e["end_frame"], e["min_frame"])
+            assert abs(r["min_knee"] - e["min_knee"]) <= 0.05
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

@@ -19,6 +19,7 @@ ENV/
 .env.*
 *.key
 secrets.json
+session_summary.json
 
 # ===== 영상 / 이미지 (용량이 커서 공유는 노션·드라이브 사용) =====
 *.mp4

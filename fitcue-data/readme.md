@@ -1,4 +1,4 @@
-# FitCue 데이터 처리·분석 (세부과제1)
+# FitCue 데이터 처리·분석
 
 MediaPipe Pose Landmarker로 운동 영상에서 랜드마크를 추출하고, 관절 각도를 계산·분석하는 스크립트 모음입니다.
 현재는 **스쿼트 측면 영상**을 기준으로 합니다.
@@ -24,18 +24,23 @@ pip install -r requirements.txt
 | `step2_angle.py` | 무릎·고관절·발목·몸통 기울기 계산 및 화면 표시 | 영상 | `angles.csv` |
 | `step3_analyze.py` | 각도 그래프, 반복 횟수 카운트, 회차별 ROM | `angles.csv` | `angles_plot.png`, `rep_summary.csv` |
 | `step4_stability.py` | 조건별(조명·거리·각도) 안정성 비교 | `stability/*.csv` 또는 `angles.csv` | `stability_summary.csv` |
+| `step5_session_summary.py` | 프레임별 각도 → **세션 요약 JSON**(반복 수, 각도 통계, 흔들림·멈춤 이벤트, 안정성 점수, Pose 신뢰도). `--target 100 110`, `--reps-per-set 10` 옵션 | `angles.csv` | `session_summary.json` |
+| `PORTING_SPEC.md` | 폰 앱으로 이식하기 위한 **언어 무관 명세서** (공식, 기준값, 확인 필요 항목) | – | – |
+| `gen_test_vectors.py` | `pose_utils.py` 결과로 이식 검증용 기준 값 생성 | – | `test_vectors.json` |
 
 ## 실행 순서
 
 ```
 영상 → step2 → angles.csv → step3 (그래프·반복·ROM)
                          → step4 (안정성 비교)
+                         → step5 (세션 요약 JSON → 자가조정·LLM 입력)
 ```
 
-1. 영상(`squat.mp4`)을 이 폴더에 둡니다. 다른 이름이면 `step2_angle.py`의 `SOURCE`를 수정합니다.
+1. 영상(`squat_sample.mp4`)을 이 폴더에 둡니다. 다른 이름이면 `step2_angle.py`의 `SOURCE`를 수정합니다.
 2. `python step2_angle.py` — 영상 창에서 `q` 또는 `ESC`로 종료하면 `angles.csv`가 저장됩니다.
 3. `python step3_analyze.py` — 그래프와 회차별 요약이 생성됩니다.
 4. `python step4_stability.py` — 안정성 지표를 계산합니다.
+5. `python step5_session_summary.py --target 100 110` — 세션 요약 JSON을 만듭니다. (이벤트·점수 기준은 초기값이며 조정 대상)
 
 ### 조건별 안정성 비교
 
@@ -59,7 +64,7 @@ stability/
 | Ankle | 무릎–발목–발끝 내각 | |
 | Trunk | 엉덩이→어깨 벡터와 수직선의 각 | 0° = 곧게 섬, 방향 구분 없음 |
 
-- 모든 각도는 **내각**(직선 = 180°)입니다. 굴곡각(180° − 내각)이 필요하면 변환합니다. (팀 기준 확정 필요)
+- 모든 각도는 **내각**(직선 = 180°)입니다.
 - 좌우 중 가시성(visibility) 합이 큰 쪽을 자동으로 선택합니다.
 - 필요한 관절의 가시성이 0.5 미만이면 해당 각도는 빈칸으로 저장됩니다.
 
@@ -83,7 +88,7 @@ stability/
 
 | 값 | 위치 | 기본값 | 설명 |
 |---|---|---|---|
-| `SOURCE` | step2 | `squat.mp4` | 입력 영상 |
+| `SOURCE` | step2 | `squat_sample.mp4` | 입력 영상 |
 | `VIS` | step2 | 0.5 | 가시성 기준 |
 | `DOWN_TH` / `UP_TH` | step3, step4 | 130 / 160 | 반복 카운트 기준 (무릎 내각) |
 | `FPS` | step3 | 30 | 영상 fps (시간 축에만 영향) |
