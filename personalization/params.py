@@ -20,16 +20,31 @@ DEFAULT_PARAMS = dict(
     abs_min_rom=20.0,             # 목표 ROM 절대 하한 (무릎각 160°)
     abs_max_rom=100.0,            # 목표 ROM 절대 상한 (무릎각 80°)
 
-    # ---- stable_rom 으로 인정할 수행 품질 조건 ----
-    stable_min_stability=70.0,    # 이 점수 이상인 세트의 반복만 반영
+    # ---- stable_rom ----
+    stable_min_stability=70.0,    # 이 점수 이상인 세트의 반복만 stable_rom 에 반영
+    max_stable_rom_increase=3.0,  # stable_rom 이 한 세트에서 올라갈 수 있는 최대량
 
     # ---- 안전 조건 ----
     pose_conf_min=0.6,            # 미만이면 세트를 개인화 계산에서 제외(excluded)
-    pain_decrease_rom=2.0,        # 불편함(1) 보고 시 목표 감소량
     pain_unknown_blocks_increase=True,  # 통증 미입력(None)이면 목표 증가 금지
+                                        # (앱은 사용자가 아무것도 안 누르면 0 을 보내는 것을 전제로 함)
 
-    # ---- 조정 제한 ----
-    max_delta_per_set=3.0,        # 한 세트에서 허용할 목표 ROM 최대 변화량(절댓값)
+    # ---- 통증 상한 ----
+    # 통증이 보고된 세트의 목표(target_rom_used)에서 여유를 뺀 값을 상한으로 기억한다.
+    # 측정한 통증 발생 각도가 아니라 '통증이 보고된 세트의 목표를 기준으로 정한 제한'이다.
+    # 새 보고로 느슨해지지 않고(min), 자동으로 풀리지 않는다. 초기화는 clear_pain_ceiling.
+    pain_ceiling_enabled=True,    # False 면 상한을 기억하지 않고, 통증 세트에서 pain_ceiling_margin 만큼 한 번만 감소
+    pain_ceiling_margin=2.0,      # 불편함(1) 보고 시 상한 = 그 세트의 목표 - 이 값
+    pain_stop_ceiling_margin=4.0, # 통증(2) 보고 시 상한 = 그 세트의 목표 - 이 값
+    pain_ceiling_floor_rom=5.0,   # 상한이 이보다 낮아지지 않음 (목표는 0보다 커야 함)
+
+    # ---- 목표 도달 비율 + 부족량 ----
+    # 평균 달성률이 높아 보여도, 반복이 거의 목표에 닿지 않고 차이도 크면 '목표가 과하다'는 신호로 본다.
+    reach_rule_enabled=True,
+    reach_min_reps=5,             # 유효 반복이 이 수 이상일 때만 판단
+    reach_rate_min=0.2,           # 목표 도달 비율 = 도달 반복 / 유효 반복 이 이 값 미만이고
+    reach_shortfall_min_rom=3.0,  # 부족량 = 목표 - 반복 ROM 중앙값 이 이 값 이상이면
+    reach_decrease_rom=1.0,       # 변화량을 최소 이만큼 감소로 (연속 감소 조건은 그대로 적용)
 
     # ---- 최근 세트 경향 ----
     # 연속 여부는 각 방식(규칙·퍼지)이 낸 변화량의 '방향'으로 센다. excluded 세트는 건너뛴다.

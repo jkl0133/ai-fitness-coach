@@ -1,0 +1,66 @@
+{
+  "_note": "테스트용 가짜 데이터. step5_session_summary.py 출력 형식을 따라 손으로 만든 값이며, 실제 step5 로 생성한 것이 아니다.",
+  "session_id": "sample-001",
+  "exercise": "squat",
+  "angle_definition": "interior",
+  "target": {
+    "joint": "knee",
+    "angle_range_deg": [
+      105,
+      115
+    ]
+  },
+  "set_summary": [
+    {
+      "set": 1,
+      "reps": 10,
+      "in_range_reps": 7,
+      "knee_angle": {
+        "avg": 113.4,
+        "min": 110.2,
+        "max": 117.1
+      },
+      "hip_angle": {
+        "avg": 80.0
+      },
+      "stability_score": 88.0,
+      "pose_confidence": 0.93
+    },
+    {
+      "set": 2,
+      "reps": 10,
+      "in_range_reps": 8,
+      "knee_angle": {
+        "avg": 113.4,
+        "min": 110.2,
+        "max": 117.3
+      },
+      "hip_angle": {
+        "avg": 80.0
+      },
+      "stability_score": 76.5,
+      "pose_confidence": 0.93
+    },
+    {
+      "set": 3,
+      "reps": 3,
+      "in_range_reps": 1,
+      "knee_angle": {
+        "avg": 115.2,
+        "min": 113.1,
+        "max": 116.8
+      },
+      "hip_angle": {
+        "avg": 80.0
+      },
+      "stability_score": 92.0,
+      "pose_confidence": 0.93
+    }
+  ],
+  "events": [],
+  "quality": {
+    "frames": 1643,
+    "missing_rate": 0.002,
+    "jitter_deg": 0.5
+  }
+}

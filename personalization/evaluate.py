@@ -3,7 +3,7 @@
 
   rom_from_knee / knee_from_rom / angle_range_from_rom   각도 <-> ROM 변환
   rep_achievement                                         반복 1회 달성률
-  evaluate_set -> SetEvaluation                           세트 1개 요약 (규칙·퍼지 입력)
+  evaluate_set -> SetEvaluation                           세트 1개 요약 (규칙·퍼지 입력, 목표 도달 비율·부족량)
 """
 import math
 import statistics
@@ -131,6 +131,10 @@ def evaluate_set(set_result, params=None):
 
     n_reached = sum(1 for r in valid_rom if r >= target_rom - eps)
 
+    # ---- 목표 도달 비율·부족량 (목표가 과한지 판단할 때 사용) ----
+    reach_rate = n_reached / len(valid_rom)
+    shortfall_rom = target_rom - statistics.median(valid_rom)
+
     return SetEvaluation(
         valid=True,
         missing_reason=None,
@@ -146,6 +150,9 @@ def evaluate_set(set_result, params=None):
         n_reps_valid=len(valid_rom),
         n_reps_missing=n_total - len(valid_rom),
         n_reached=n_reached,
+
+        reach_rate=reach_rate,
+        shortfall_rom=shortfall_rom,
 
         achievement_rate=statistics.fmean(valid_ach),
         rom_mean=statistics.fmean(valid_rom),
@@ -173,6 +180,9 @@ def _invalid_evaluation(reason, target_rom, target_angle, angle_range, rep_rom, 
         n_reps_valid=0,
         n_reps_missing=n_total,
         n_reached=0,
+
+        reach_rate=None,
+        shortfall_rom=None,
 
         achievement_rate=None,
         rom_mean=None,

@@ -94,13 +94,17 @@ CODE_PAIN_UNKNOWN = "pain_unknown"                # 통증 미입력 -> 증가 �
 CODE_EXCLUDED_POSE = "excluded_pose"              # 포즈 신뢰도 결측·낮음
 CODE_EXCLUDED_REPS = "excluded_missing_reps"      # 반복 데이터 결측
 CODE_EXCLUDED_STABILITY = "excluded_missing_stability"   # 안정성 점수 결측
+CODE_TARGET_UNREACHABLE = "target_unreachable"    # 목표 도달 비율·부족량 신호로 실제 감소
 
 
 # 세트 결정 보조 표시 (Decision.reason["flags"])
 FLAG_TARGET_MISMATCH = "target_mismatch"          # 세트에 쓰인 목표와 상태의 목표가 다름
-FLAG_CLAMPED_MAX_DELTA = "clamped_max_delta"      # 세트당 최대 변화량에 걸림
 FLAG_CLAMPED_CAP = "clamped_cap"                  # 개인 상한에 걸림
 FLAG_CLAMPED_MIN = "clamped_min"                  # 하한에 걸림
+FLAG_PAIN_CEILING_SET = "pain_ceiling_set"        # 이번 세트의 통증 보고로 통증 상한을 정하거나 낮춤
+FLAG_PAIN_CEILING_FLOOR = "pain_ceiling_floor"    # 통증 상한이 최저값(pain_ceiling_floor_rom)에 걸림
+FLAG_CAPPED_BY_PAIN_CEILING = "capped_by_pain_ceiling"   # 다음 목표가 통증 상한에 걸림
+FLAG_TARGET_UNREACHABLE = "target_unreachable"    # 목표 도달 비율·부족량 신호 발생 (유지됐어도 남김)
 FLAG_STABLE_ROM_RAISED = "stable_rom_raised"      # stable_rom 이 올라감
 FLAG_LATE_CALIBRATED = "late_calibrated"          # 기본값으로 시작한 사용자가 이번 세트로 캘리브레이션됨
 
@@ -227,6 +231,9 @@ class SetEvaluation:
     n_reps_missing:   결측 반복 수
     n_reached:        목표 도달 반복 수 (ROM >= 목표 ROM, 더 깊이 앉은 반복 포함)
 
+    reach_rate:       목표 도달 비율 = n_reached / n_reps_valid. 결측이면 None
+    shortfall_rom:    부족량 = 목표 ROM - 유효 반복 ROM 중앙값 (음수면 목표보다 깊음). 결측이면 None
+
     achievement_rate: 유효 반복들의 달성률 평균 (0~1). 결측이면 None
     rom_mean / rom_std / rom_min / rom_max: 유효 반복 ROM 통계. rom_std 는 모표준편차(반복 1개면 0)
     """
@@ -245,6 +252,9 @@ class SetEvaluation:
     n_reps_valid: int
     n_reps_missing: int
     n_reached: int
+
+    reach_rate: Optional[float]
+    shortfall_rom: Optional[float]
 
     achievement_rate: Optional[float]
     rom_mean: Optional[float]
@@ -268,8 +278,12 @@ class PersonalState:
     target_cap_rom:     목표 확장 상한. stable_rom 기준으로 정하며 observed_max_rom 을 쓰지 않는다.
     observed_max_rom:   유효 세트에서 측정된 최대 ROM (참고용). 아직 없으면 None.
     stable_rom:         수행 품질 조건을 충족한 반복들의 대표 ROM. 아직 없으면 None.
+    pain_ceiling_rom:   통증 상한. 통증이 보고된 세트의 목표에서 여유를 뺀 값. 없으면 None.
+                        실제 상한은 min(target_cap_rom, pain_ceiling_rom). 자동으로 풀리지 않는다.
     history:            최근 세트의 입력 요약·결정 기록 (최대 history_size 개, 오래된 것부터 삭제)
     calibrated:         초기 캘리브레이션으로 만들어졌는지 (False 면 기본값 사용 중)
+
+    예전에 저장한 상태 파일에 pain_ceiling_rom 이 없으면 None 으로 읽는다.
     """
 
     exercise: str
@@ -277,6 +291,7 @@ class PersonalState:
     target_cap_rom: float
     observed_max_rom: Optional[float] = None
     stable_rom: Optional[float] = None
+    pain_ceiling_rom: Optional[float] = None
     history: list = field(default_factory=list)
     calibrated: bool = False
     version: int = STATE_VERSION
@@ -293,7 +308,7 @@ class PersonalState:
             raise ValueError(f"current_target_rom({self.current_target_rom}) 이 "
                              f"target_cap_rom({self.target_cap_rom}) 보다 큼")
 
-        for name in ("observed_max_rom", "stable_rom"):
+        for name in ("observed_max_rom", "stable_rom", "pain_ceiling_rom"):
             v = getattr(self, name)
             setattr(self, name, None if v is None else check_positive(name, v))
 

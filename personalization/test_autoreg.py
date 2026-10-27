@@ -44,10 +44,10 @@ DOC_EXAMPLE_PARAMS = ar.make_params(
 
 def test_params():
 
-    p = ar.make_params(max_delta_per_set=5.0)
+    p = ar.make_params(trend_deadband=0.5)
 
-    assert p["max_delta_per_set"] == 5.0
-    assert ar.DEFAULT_PARAMS["max_delta_per_set"] == 3.0                         # 원본은 그대로
+    assert p["trend_deadband"] == 0.5
+    assert ar.DEFAULT_PARAMS["trend_deadband"] == 0.1                            # 원본은 그대로
 
     p["mf_stability"]["low"] = (0, 0, 0, 0)
     assert ar.DEFAULT_PARAMS["mf_stability"]["low"] == (0.0, 0.0, 30.0, 50.0)    # 중첩 값도 복사
@@ -850,20 +850,22 @@ def test_pipeline_pain():
 
     st = _pipeline_state()
 
-    # 통증(2) -> 중단, 감소 기록
+    # 통증(2) -> 중단, 통증 상한 = 이 세트의 목표 60 - 4
     step = ar.next_target(st, _set(**GOOD, pain=2))
 
     assert step.decision.decision == ar.STOP
     assert step.decision.reason["code"] == ar.CODE_PAIN_STOP
-    assert step.decision.next_target_rom == 58.0
+    assert step.decision.next_target_rom == 56.0
+    assert step.state.pain_ceiling_rom == 56.0
 
-    # 불편함(1) -> 수행이 좋아도 연속 조건 없이 바로 최소 2 감소
+    # 불편함(1) -> 수행이 좋아도 연속 조건 없이 바로 감소. 통증 상한 = 60 - 2
     step = ar.next_target(st, _set(**GOOD, pain=1))
 
     assert step.decision.decision == ar.REGRESS
     assert step.decision.reason["code"] == ar.CODE_PAIN_DISCOMFORT
     assert step.decision.reason["raw_delta"] == 2.0
     assert step.decision.next_target_rom == 58.0
+    assert step.state.pain_ceiling_rom == 58.0
 
     # 미입력 -> 증가 금지
     step, decisions = _run(st, [_set(**GOOD), _set(**GOOD, pain=None)])
@@ -880,12 +882,12 @@ def test_pipeline_pain():
 
 def test_pipeline_limits():
 
-    # 세트당 최대 변화량 (출력을 +5 로 키워도 3 까지만)
+    # 목표 변화량 제한은 없음 (출력 범위가 곧 변화량 범위). 출력을 +5 로 키우면 그대로 +5
     p = ar.make_params(out_small_increase=5.0)
     step, _ = _run(_pipeline_state(), [_set(**GOOD), _set(**GOOD)], params=p)
 
-    assert step.decision.next_target_rom == 63.0
-    assert ar.FLAG_CLAMPED_MAX_DELTA in step.decision.reason["flags"]
+    assert step.decision.next_target_rom == 65.0
+    assert "max_delta_per_set" not in ar.DEFAULT_PARAMS
 
     # 개인 상한
     st = _pipeline_state(current=69.0, cap=70.0, stable=69.0)
@@ -998,8 +1000,8 @@ def test_session_log():
     log = ar.SessionLog.start("squat", ar.METHOD_FUZZY, p, session_id="s-001", user_id="u-1")
     log.add_calibration(calib)
 
-    p["max_delta_per_set"] = 9.0                                      # 시작 후 파라미터가 바뀌어도
-    assert log.params["max_delta_per_set"] == 3.0                     # 기록은 시작 시점 그대로
+    p["trend_deadband"] = 9.0                                         # 시작 후 파라미터가 바뀌어도
+    assert log.params["trend_deadband"] == 0.1                        # 기록은 시작 시점 그대로
 
     state = calib.state
     sets = [
@@ -1031,6 +1033,417 @@ def test_session_log():
     assert again.calibration["reason"]["code"] == ar.CALIB_OK
 
     assert raises(ValueError, ar.SessionLog.start, "squat", "ai", p)
+
+
+# ======================================================================
+# 목표 도달 비율·부족량
+# ======================================================================
+
+def test_evaluate_reach_fields():
+
+    # ROM 70, 80, 65, 55 / 목표 70 -> 도달 2개 (0.5), 중앙값 67.5 -> 부족량 2.5
+    e = ar.evaluate_set(ar.SetResult(target_rom_used=70, rep_min_knee_deg=[110, 100, 115, 125]))
+
+    assert e.reach_rate == 0.5
+    assert close(e.shortfall_rom, 2.5)
+
+    e = ar.evaluate_set(ar.SetResult(target_rom_used=70))
+
+    assert e.reach_rate is None and e.shortfall_rom is None
+
+
+def test_reach_rule_needs_real_shortfall():
+
+    # 모든 반복 59 / 목표 60: 도달 0% 지만 부족량 1 -> 신호 없음
+    step = ar.next_target(_pipeline_state(), _set(rom=59.0, n=10))
+
+    assert ar.FLAG_TARGET_UNREACHABLE not in step.decision.reason["flags"]
+    assert step.decision.reason["signal_delta"] == step.decision.reason["raw_delta"]
+
+
+def test_reach_rule_signal_and_streak():
+
+    # 모든 반복 55 / 목표 60, 안정성 60: 퍼지는 0 이지만 도달 0%, 부족량 5 -> 신호 -1
+    s = _set(rom=55.0, stab=60.0, n=10)
+
+    first = ar.next_target(_pipeline_state(), s)
+    r = first.decision.reason
+
+    assert close(r["raw_delta"], 0.0)
+    assert r["signal_delta"] == -1.0
+    assert r["streak"]["direction"] == -1                             # 방향은 보정 후 변화량 기준
+    assert ar.FLAG_TARGET_UNREACHABLE in r["flags"]
+    assert r["code"] == ar.CODE_TREND_HOLD                            # 신호는 있었지만 연속 조건으로 유지
+    assert first.decision.decision == ar.MAINTAIN
+    assert first.state.history[-1]["signal_delta"] == -1.0
+
+    second = ar.next_target(first.state, s)
+
+    assert second.decision.decision == ar.REGRESS                     # 2세트 연속 -> 실제 감소
+    assert second.decision.reason["code"] == ar.CODE_TARGET_UNREACHABLE
+    assert second.decision.next_target_rom == 59.0
+
+    # 규칙 기반에도 똑같이 적용
+    rule = ar.next_target(first.state, s, method=ar.METHOD_RULE)
+    assert rule.decision.reason["code"] == ar.CODE_TARGET_UNREACHABLE
+
+
+def test_reach_rule_limits():
+
+    # 유효 반복이 reach_min_reps(5) 미만이면 판단하지 않음
+    step = ar.next_target(_pipeline_state(), _set(rom=55.0, stab=60.0, n=4))
+    assert ar.FLAG_TARGET_UNREACHABLE not in step.decision.reason["flags"]
+
+    # 원래 감소가 더 크면 그대로 (min). 이 경우 감소 사유는 안정성
+    step = ar.next_target(_pipeline_state(), _set(rom=55.0, stab=20.0, n=10))
+    assert step.decision.reason["signal_delta"] == -2.0
+    assert step.decision.reason["code"] == ar.CODE_SEVERE
+
+    # 꺼져 있으면 신호 없음
+    p = ar.make_params(reach_rule_enabled=False)
+    step = ar.next_target(_pipeline_state(), _set(rom=55.0, stab=60.0, n=10), params=p)
+    assert ar.FLAG_TARGET_UNREACHABLE not in step.decision.reason["flags"]
+
+
+# ======================================================================
+# 통증 상한
+# ======================================================================
+
+def test_pain_ceiling_only_tightens():
+
+    step = ar.next_target(_pipeline_state(), _set(**GOOD, pain=1))      # 상한 58
+
+    assert ar.FLAG_PAIN_CEILING_SET in step.decision.reason["flags"]
+    assert step.decision.reason["pain_ceiling_rom"] == 58.0
+
+    st = step.state                                                   # 목표 58, 상한 58
+
+    # 더 낮은 목표에서 다시 불편 -> 상한이 낮아짐
+    step = ar.next_target(st, _set(rom=58.0, target=58.0, pain=1))
+    assert step.state.pain_ceiling_rom == 56.0
+
+    # 더 높은 목표(65)에서 보고돼도 상한은 느슨해지지 않음
+    step = ar.next_target(step.state, _set(rom=60.0, target=65.0, pain=1))
+    assert step.state.pain_ceiling_rom == 56.0
+
+
+def test_pain_ceiling_blocks_increase():
+
+    st = ar.next_target(_pipeline_state(), _set(**GOOD, pain=1)).state   # 목표 58, 상한 58
+
+    good = _set(rom=58.0, target=58.0, stab=100.0)
+    step, decisions = _run(st, [good, good, good])
+
+    assert decisions == [ar.MAINTAIN, ar.MAINTAIN, ar.MAINTAIN]       # 수행이 좋아도 상한을 넘지 않음
+    assert step.decision.next_target_rom == 58.0
+    assert ar.FLAG_CAPPED_BY_PAIN_CEILING in step.decision.reason["flags"]
+
+
+def test_pain_ceiling_bounds():
+
+    # 상한 후보가 최저값(5)보다 낮으면 최저값
+    st = ar.PersonalState(exercise="squat", current_target_rom=6.0, target_cap_rom=20.0)
+    step = ar.next_target(st, _set(rom=6.0, target=6.0, pain=2))
+
+    assert step.state.pain_ceiling_rom == 5.0
+    assert ar.FLAG_PAIN_CEILING_FLOOR in step.decision.reason["flags"]
+    assert step.decision.next_target_rom == 5.0
+
+    # 통증 상한이 절대 하한(20)보다 낮아도 하한이 상한을 넘기지 않음
+    st = _pipeline_state(current=20.5, cap=30.0, stable=20.5)
+    step = ar.next_target(st, _set(rom=20.5, target=20.5, pain=2))
+
+    assert step.state.pain_ceiling_rom == 16.5
+    assert step.decision.next_target_rom == 16.5
+
+    # 실제 사용 목표가 상태와 다르면 실제 사용 목표 기준 (변화량 제한 없이 상한까지 바로)
+    step = ar.next_target(_pipeline_state(), _set(rom=55.0, target=55.0, pain=1))
+
+    assert ar.FLAG_TARGET_MISMATCH in step.decision.reason["flags"]
+    assert step.state.pain_ceiling_rom == 53.0
+    assert step.decision.next_target_rom == 53.0
+
+
+def test_pain_ceiling_persist_and_clear():
+
+    st = ar.next_target(_pipeline_state(), _set(**GOOD, pain=1)).state
+
+    path = os.path.join(tempfile.mkdtemp(), "state.json")
+    st.save(path)
+    assert ar.PersonalState.load(path).pain_ceiling_rom == 58.0      # 다음 세션에도 유지
+
+    cleared = ar.clear_pain_ceiling(st)
+    assert cleared.pain_ceiling_rom is None
+    assert st.pain_ceiling_rom == 58.0                                # 원래 상태는 그대로
+
+    # 예전 형식(필드 없음) 상태 파일도 읽힘
+    old = st.to_dict()
+    old.pop("pain_ceiling_rom")
+    assert ar.PersonalState.from_dict(old).pain_ceiling_rom is None
+
+
+def test_pain_ceiling_disabled_is_old_behavior():
+
+    p = ar.make_params(pain_ceiling_enabled=False)
+
+    # 기억 없이 한 번만 2 감소 (통증 1·2 모두)
+    for pain, decision in ((1, ar.REGRESS), (2, ar.STOP)):
+
+        step = ar.next_target(_pipeline_state(), _set(**GOOD, pain=pain), params=p)
+
+        assert step.decision.decision == decision
+        assert step.decision.next_target_rom == 58.0
+        assert step.state.pain_ceiling_rom is None
+
+    # 상태에 상한이 남아 있어도 꺼져 있으면 적용하지 않음
+    st = _pipeline_state()
+    st.pain_ceiling_rom = 50.0
+    step, _ = _run(st, [_set(**GOOD), _set(**GOOD)], params=p)
+
+    assert step.decision.next_target_rom == 62.0
+
+
+# ======================================================================
+# 시뮬레이션
+# ======================================================================
+
+def test_simulation_baseline_matches_old_implementation():
+
+    # 두 개선을 끄면 기존 구현(fixtures/sim_baseline.json)과 결과가 같아야 한다
+    import simulate_autoreg as sim
+
+    here = os.path.dirname(os.path.abspath(__file__))
+
+    with open(os.path.join(here, "fixtures", "sim_baseline.json"), encoding="utf-8") as f:
+        base = json.load(f)["runs"]
+
+    p = ar.make_params(**sim.VARIANTS["baseline"])
+
+    for scn, runs in sim.run_all(params=p):
+        for m, r in runs.items():
+
+            expected = base[f"{scn.key}/{m}"]
+            assert len(expected) == len(r.records)
+
+            for got, exp in zip(r.records, expected):
+
+                for k in ("set", "decision", "code"):
+                    assert got[k] == exp[k], (scn.key, m, got["set"], k)
+
+                for k in ("target", "next_target", "delta"):
+                    assert close(got[k], exp[k], 1e-9), (scn.key, m, got["set"], k)
+
+
+def test_simulation_no_violations():
+
+    import simulate_autoreg as sim
+
+    results = sim.run_all()
+
+    assert len(results) == len(sim.SCENARIOS)
+
+    for scn, runs in results:
+        for m in sim.METHODS:
+            assert runs[m].violations == [], (scn.key, m, runs[m].violations)
+
+    assert "| 시나리오 |" in sim.format_table(results)
+
+
+def test_simulation_is_repeatable():
+
+    import simulate_autoreg as sim
+
+    scn = sim.SCENARIO_BY_KEY["boundary"]
+
+    a = sim.run_scenario(scn, ar.METHOD_FUZZY)
+    b = sim.run_scenario(scn, ar.METHOD_FUZZY)
+
+    assert a.records == b.records                                     # 같은 시드 -> 같은 결과
+
+
+def test_simulation_scenarios_behave():
+
+    import simulate_autoreg as sim
+
+    def run(key, method=ar.METHOD_FUZZY):
+        return sim.run_scenario(sim.SCENARIO_BY_KEY[key], method)
+
+    def decisions(r):
+        return [x["decision"] for x in r.records]
+
+    # 일시 실패·꾸준히 하다 흔들림: 목표가 내려가지 않음
+    for key in ("one_off_fail", "steady_dip"):
+        for m in sim.METHODS:
+            assert ar.REGRESS not in decisions(run(key, m)), (key, m)
+
+    # 연속 불안정: 내려갔다가 다시 오름
+    d = decisions(run("fatigue"))
+    assert ar.REGRESS in d and ar.PROGRESS in d[d.index(ar.REGRESS):]
+
+    # 통증: 중단이 나옴 (통증 세트에서 증가 없음은 위반 검사로 확인)
+    assert run("pain").metrics["stops"] >= 1
+
+    # 저신뢰 촬영: 신뢰도 낮은 8세트가 모두 excluded
+    assert run("low_conf").metrics["excluded"] == 8
+
+    # 기본값으로 시작: 늦은 캘리브레이션
+    assert run("default_start").metrics["late_calibrated"]
+
+    # ROM 이 작은 사용자: 기본 목표 60 에서 많이 내려옴
+    assert run("small_rom").metrics["final_target"] < 45.0
+
+
+def test_simulation_logs():
+
+    import simulate_autoreg as sim
+
+    scn = sim.SCENARIO_BY_KEY["plateau"]
+    r = sim.run_scenario(scn, ar.METHOD_FUZZY, with_log=True)
+
+    assert len(r.log.entries) == scn.n_sets
+    assert r.log.calibration["reason"]["code"] == ar.CALIB_OK
+    assert json.dumps(r.log.to_dict(), allow_nan=False)
+
+
+# ======================================================================
+# 어댑터
+# ======================================================================
+
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
+SAMPLE_CSV = os.path.join(FIXTURES, "angles_sample.csv")
+SAMPLE_JSON = os.path.join(FIXTURES, "summary_sample.json")
+
+
+def _has_numpy():
+    """파일 읽기 함수는 fitcue-data 의 pose_utils(numpy 필요)를 쓴다. 없으면 해당 테스트를 건너뛴다."""
+
+    try:
+        import numpy  # noqa: F401
+        return True
+    except ImportError:
+        print("  (numpy 가 없어 angles.csv 테스트를 건너뜀)")
+        return False
+
+
+def _write_json(obj):
+    path = os.path.join(tempfile.mkdtemp(), "summary.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(obj, f)
+    return path
+
+
+def test_adapter_convert_function():
+
+    import adapter
+
+    # 목표 각도 범위 [105, 115] -> 가운데 110° -> ROM 70
+    assert adapter.target_rom_from_summary({"target": {"angle_range_deg": [105, 115]}}) == 70.0
+    assert adapter.target_rom_from_summary({"target": None}) is None
+
+    entry = {"set": 2, "reps": 3, "stability_score": 81.0, "pose_confidence": 0.9}
+
+    # 반복별 최저각은 넘겨준 값을 사용, 통증 None 은 그대로 None (0 으로 바꾸지 않음)
+    s = adapter.set_result_from_summary(entry, 70.0, [112.0, 110.5, 114.0])
+
+    assert s.set_index == 2
+    assert s.rep_min_knee_deg == [112.0, 110.5, 114.0]
+    assert s.stability_score == 81.0 and s.pose_confidence == 0.9
+    assert s.pain_level is None
+
+    # reps_detail 이 있으면 그 값을 우선 사용
+    entry_detail = dict(entry, reps_detail=[{"rep": 1, "min_knee": 111.0}, {"rep": 2, "min_knee": None}])
+    s = adapter.set_result_from_summary(entry_detail, 70.0, [999.0])
+
+    assert s.rep_min_knee_deg[0] == 111.0 and math.isnan(s.rep_min_knee_deg[1])
+    assert s.source["rep_min_knee_deg"] == adapter.SRC_REPS_DETAIL
+
+
+def test_adapter_files():
+
+    if not _has_numpy():
+        return
+
+    import adapter
+
+    reps = adapter.reps_from_angles_csv(SAMPLE_CSV)
+    assert len(reps) == 23                                            # 미검출 프레임이 있는 반복도 포함
+
+    results = adapter.set_results_from_files(SAMPLE_CSV, SAMPLE_JSON)
+
+    assert [len(r.rep_min_knee_deg) for r in results] == [10, 10, 3]  # JSON 의 세트별 반복 수대로 나눔
+    assert [r.stability_score for r in results] == [88.0, 76.5, 92.0]
+    assert all(r.target_rom_used == 70.0 for r in results)
+
+    first = results[0]
+
+    assert first.rep_min_knee_deg == reps[:10]
+    assert first.pain_level == 0
+    assert first.source == {"pose_confidence": adapter.SRC_POSE_SESSION,
+                            "pain_level": adapter.SRC_PAIN_ASSUMED,
+                            "rep_min_knee_deg": adapter.SRC_ANGLES_CSV}
+
+    # 통증을 넘겨주면 그 값을 쓰고 '가정' 표시는 남기지 않음
+    results = adapter.set_results_from_files(SAMPLE_CSV, SAMPLE_JSON, target_rom=65.0, pain_levels=[0, 1, None])
+
+    assert [r.pain_level for r in results] == [0, 1, None]
+    assert "pain_level" not in results[0].source
+    assert results[0].target_rom_used == 65.0
+
+
+def test_adapter_detects_mismatched_files():
+
+    if not _has_numpy():
+        return
+
+    import adapter
+
+    with open(SAMPLE_JSON, encoding="utf-8") as f:
+        summary = json.load(f)
+
+    # 다른 실행에서 나온 JSON 처럼 반복 수 합이 다르면 오류
+    summary["set_summary"][2]["reps"] = 2
+    assert raises(ValueError, adapter.set_results_from_files, SAMPLE_CSV, _write_json(summary))
+
+    # 통증 목록 개수가 세트 수와 다르면 오류
+    assert raises(ValueError, adapter.set_results_from_files, SAMPLE_CSV, SAMPLE_JSON, None, [0, 0])
+
+    # 목표가 어디에도 없으면 오류
+    summary = dict(summary, target=None)
+    summary["set_summary"][2]["reps"] = 3
+    assert raises(ValueError, adapter.set_results_from_files, SAMPLE_CSV, _write_json(summary))
+
+
+def test_adapter_reps_detail_without_csv():
+
+    import adapter
+
+    summary = {
+        "target": {"angle_range_deg": [105, 115]},
+        "set_summary": [
+            {"set": 1, "reps": 2, "stability_score": 90.0, "pose_confidence": 0.95,
+             "reps_detail": [{"rep": 1, "min_knee": 110.0}, {"rep": 2, "min_knee": 111.0}]},
+        ],
+    }
+
+    results = adapter.set_results_from_files(None, _write_json(summary))   # angles.csv 없이
+
+    assert results[0].rep_min_knee_deg == [110.0, 111.0]
+
+
+def test_adapter_end_to_end():
+
+    if not _has_numpy():
+        return
+
+    import adapter
+
+    state = ar.default_state("squat").state
+
+    for s in adapter.set_results_from_files(SAMPLE_CSV, SAMPLE_JSON):
+        step = ar.next_target(state, s)
+        state = step.state
+
+    assert step.decision.decision in ar.DECISIONS
 
 
 if __name__ == "__main__":

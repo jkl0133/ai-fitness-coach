@@ -1,0 +1,3982 @@
+{
+ "note": "기존 구현(커밋 61a4cd4)의 시뮬레이션 결과. 두 개선(pain_ceiling_enabled, reach_rule_enabled)을 끄면 이 결과와 같아야 한다.",
+ "seed": 7,
+ "runs": {
+  "gradual/rule": [
+   {
+    "set": 1,
+    "target": 55.6,
+    "next_target": 55.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 2,
+    "target": 55.6,
+    "next_target": 55.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 55.6,
+    "next_target": 55.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 4,
+    "target": 55.6,
+    "next_target": 57.6,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 57.6,
+    "next_target": 59.6,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 6,
+    "target": 59.6,
+    "next_target": 61.6,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 61.6,
+    "next_target": 61.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 8,
+    "target": 61.6,
+    "next_target": 61.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 9,
+    "target": 61.6,
+    "next_target": 63.6,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 10,
+    "target": 63.6,
+    "next_target": 63.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 63.6,
+    "next_target": 63.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 63.6,
+    "next_target": 63.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 13,
+    "target": 63.6,
+    "next_target": 65.6,
+    "decision": "progress",
+    "delta": 1.999999999999993,
+    "code": "adjusted"
+   },
+   {
+    "set": 14,
+    "target": 65.6,
+    "next_target": 67.6,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 15,
+    "target": 67.6,
+    "next_target": 67.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 67.6,
+    "next_target": 67.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 17,
+    "target": 67.6,
+    "next_target": 69.6,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 69.6,
+    "next_target": 69.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 69.6,
+    "next_target": 69.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 20,
+    "target": 69.6,
+    "next_target": 71.6,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 71.6,
+    "next_target": 71.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 71.6,
+    "next_target": 71.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 23,
+    "target": 71.6,
+    "next_target": 73.6,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 73.6,
+    "next_target": 75.6,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   }
+  ],
+  "gradual/fuzzy": [
+   {
+    "set": 1,
+    "target": 55.6,
+    "next_target": 55.6,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 55.6,
+    "next_target": 56.46,
+    "decision": "progress",
+    "delta": 0.8599999999999994,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 56.46,
+    "next_target": 57.9,
+    "decision": "progress",
+    "delta": 1.4399999999999977,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 57.9,
+    "next_target": 58.66,
+    "decision": "progress",
+    "delta": 0.759999999999998,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 58.66,
+    "next_target": 59.79,
+    "decision": "progress",
+    "delta": 1.1300000000000026,
+    "code": "adjusted"
+   },
+   {
+    "set": 6,
+    "target": 59.79,
+    "next_target": 61.35,
+    "decision": "progress",
+    "delta": 1.5600000000000023,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 61.35,
+    "next_target": 61.83,
+    "decision": "progress",
+    "delta": 0.4799999999999969,
+    "code": "adjusted"
+   },
+   {
+    "set": 8,
+    "target": 61.83,
+    "next_target": 62.93,
+    "decision": "progress",
+    "delta": 1.1000000000000014,
+    "code": "adjusted"
+   },
+   {
+    "set": 9,
+    "target": 62.93,
+    "next_target": 63.63,
+    "decision": "progress",
+    "delta": 0.7000000000000028,
+    "code": "adjusted"
+   },
+   {
+    "set": 10,
+    "target": 63.63,
+    "next_target": 64.47,
+    "decision": "progress",
+    "delta": 0.8399999999999963,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 64.47,
+    "next_target": 64.86,
+    "decision": "progress",
+    "delta": 0.39000000000000057,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 64.86,
+    "next_target": 66.28999999999999,
+    "decision": "progress",
+    "delta": 1.4299999999999926,
+    "code": "adjusted"
+   },
+   {
+    "set": 13,
+    "target": 66.28999999999999,
+    "next_target": 66.66,
+    "decision": "progress",
+    "delta": 0.37000000000000455,
+    "code": "adjusted"
+   },
+   {
+    "set": 14,
+    "target": 66.66,
+    "next_target": 67.46,
+    "decision": "progress",
+    "delta": 0.7999999999999972,
+    "code": "adjusted"
+   },
+   {
+    "set": 15,
+    "target": 67.46,
+    "next_target": 68.25,
+    "decision": "progress",
+    "delta": 0.7900000000000063,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 68.25,
+    "next_target": 69.15,
+    "decision": "progress",
+    "delta": 0.9000000000000057,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 69.15,
+    "next_target": 70.25,
+    "decision": "progress",
+    "delta": 1.0999999999999943,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 70.25,
+    "next_target": 71.05,
+    "decision": "progress",
+    "delta": 0.7999999999999972,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 71.05,
+    "next_target": 72.14999999999999,
+    "decision": "progress",
+    "delta": 1.0999999999999943,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 72.14999999999999,
+    "next_target": 72.69,
+    "decision": "progress",
+    "delta": 0.5400000000000063,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 72.69,
+    "next_target": 73.32,
+    "decision": "progress",
+    "delta": 0.6299999999999955,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 73.32,
+    "next_target": 74.36,
+    "decision": "progress",
+    "delta": 1.0400000000000063,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 74.36,
+    "next_target": 75.05,
+    "decision": "progress",
+    "delta": 0.6899999999999977,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 75.05,
+    "next_target": 75.92999999999999,
+    "decision": "progress",
+    "delta": 0.8799999999999955,
+    "code": "adjusted"
+   }
+  ],
+  "plateau/rule": [
+   {
+    "set": 1,
+    "target": 60.3,
+    "next_target": 60.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 60.3,
+    "next_target": 62.3,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 62.3,
+    "next_target": 62.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 62.3,
+    "next_target": 62.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 5,
+    "target": 62.3,
+    "next_target": 64.3,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 6,
+    "target": 64.3,
+    "next_target": 64.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 64.3,
+    "next_target": 64.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 8,
+    "target": 64.3,
+    "next_target": 64.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 9,
+    "target": 64.3,
+    "next_target": 64.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 10,
+    "target": 64.3,
+    "next_target": 64.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 64.3,
+    "next_target": 64.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 64.3,
+    "next_target": 64.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 13,
+    "target": 64.3,
+    "next_target": 64.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 14,
+    "target": 64.3,
+    "next_target": 64.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 15,
+    "target": 64.3,
+    "next_target": 66.3,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 66.3,
+    "next_target": 66.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 66.3,
+    "next_target": 66.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 66.3,
+    "next_target": 66.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 66.3,
+    "next_target": 66.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 66.3,
+    "next_target": 66.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 66.3,
+    "next_target": 66.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 66.3,
+    "next_target": 66.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 66.3,
+    "next_target": 66.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 66.3,
+    "next_target": 66.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   }
+  ],
+  "plateau/fuzzy": [
+   {
+    "set": 1,
+    "target": 60.3,
+    "next_target": 60.3,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 60.3,
+    "next_target": 62.3,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 62.3,
+    "next_target": 63.269999999999996,
+    "decision": "progress",
+    "delta": 0.9699999999999989,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 63.269999999999996,
+    "next_target": 64.74,
+    "decision": "progress",
+    "delta": 1.4699999999999989,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 64.74,
+    "next_target": 65.55,
+    "decision": "progress",
+    "delta": 0.8100000000000023,
+    "code": "adjusted"
+   },
+   {
+    "set": 6,
+    "target": 65.55,
+    "next_target": 65.87,
+    "decision": "progress",
+    "delta": 0.3200000000000074,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 65.87,
+    "next_target": 65.87,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 8,
+    "target": 65.87,
+    "next_target": 65.87,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 9,
+    "target": 65.87,
+    "next_target": 65.87,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 10,
+    "target": 65.87,
+    "next_target": 65.87,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 11,
+    "target": 65.87,
+    "next_target": 66.25,
+    "decision": "progress",
+    "delta": 0.37999999999999545,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 66.25,
+    "next_target": 66.88,
+    "decision": "progress",
+    "delta": 0.6299999999999955,
+    "code": "adjusted"
+   },
+   {
+    "set": 13,
+    "target": 66.88,
+    "next_target": 67.19999999999999,
+    "decision": "progress",
+    "delta": 0.3199999999999932,
+    "code": "adjusted"
+   },
+   {
+    "set": 14,
+    "target": 67.19999999999999,
+    "next_target": 67.51999999999998,
+    "decision": "progress",
+    "delta": 0.3199999999999932,
+    "code": "adjusted"
+   },
+   {
+    "set": 15,
+    "target": 67.51999999999998,
+    "next_target": 67.83999999999997,
+    "decision": "progress",
+    "delta": 0.3199999999999932,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 67.83999999999997,
+    "next_target": 67.83999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 17,
+    "target": 67.83999999999997,
+    "next_target": 67.83999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 67.83999999999997,
+    "next_target": 67.83999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 19,
+    "target": 67.83999999999997,
+    "next_target": 67.83999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 67.83999999999997,
+    "next_target": 67.83999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 67.83999999999997,
+    "next_target": 67.83999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 22,
+    "target": 67.83999999999997,
+    "next_target": 67.83999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 67.83999999999997,
+    "next_target": 67.83999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 67.83999999999997,
+    "next_target": 67.83999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   }
+  ],
+  "one_off_fail/rule": [
+   {
+    "set": 1,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 6,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 8,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 9,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 10,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 11,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 13,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 14,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 15,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 21,
+    "target": 65.0,
+    "next_target": 67.0,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 67.0,
+    "next_target": 67.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 67.0,
+    "next_target": 67.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 67.0,
+    "next_target": 67.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   }
+  ],
+  "one_off_fail/fuzzy": [
+   {
+    "set": 1,
+    "target": 65.0,
+    "next_target": 65.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 65.0,
+    "next_target": 65.78,
+    "decision": "progress",
+    "delta": 0.7800000000000011,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 65.78,
+    "next_target": 66.09,
+    "decision": "progress",
+    "delta": 0.3100000000000023,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 66.09,
+    "next_target": 66.09,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 5,
+    "target": 66.09,
+    "next_target": 66.09,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 6,
+    "target": 66.09,
+    "next_target": 66.09,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 66.09,
+    "next_target": 66.09,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 8,
+    "target": 66.09,
+    "next_target": 66.09,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 9,
+    "target": 66.09,
+    "next_target": 67.09,
+    "decision": "progress",
+    "delta": 1.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 10,
+    "target": 67.09,
+    "next_target": 67.09,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 11,
+    "target": 67.09,
+    "next_target": 67.09,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 12,
+    "target": 67.09,
+    "next_target": 68.22,
+    "decision": "progress",
+    "delta": 1.1299999999999955,
+    "code": "adjusted"
+   },
+   {
+    "set": 13,
+    "target": 68.22,
+    "next_target": 68.22,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 14,
+    "target": 68.22,
+    "next_target": 68.22,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 15,
+    "target": 68.22,
+    "next_target": 68.22,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 68.22,
+    "next_target": 68.22,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 68.22,
+    "next_target": 68.22,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 68.22,
+    "next_target": 68.22,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 68.22,
+    "next_target": 68.22,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 68.22,
+    "next_target": 68.22,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 21,
+    "target": 68.22,
+    "next_target": 68.55,
+    "decision": "progress",
+    "delta": 0.3299999999999983,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 68.55,
+    "next_target": 68.55,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 68.55,
+    "next_target": 68.55,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 68.55,
+    "next_target": 68.55,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   }
+  ],
+  "steady_dip/rule": [
+   {
+    "set": 1,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 2,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 5,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 6,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 8,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 9,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 10,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 13,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 14,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 15,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   }
+  ],
+  "steady_dip/fuzzy": [
+   {
+    "set": 1,
+    "target": 66.9,
+    "next_target": 66.9,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 66.9,
+    "next_target": 67.84,
+    "decision": "progress",
+    "delta": 0.9399999999999977,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 67.84,
+    "next_target": 67.84,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 67.84,
+    "next_target": 67.84,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 5,
+    "target": 67.84,
+    "next_target": 68.14,
+    "decision": "progress",
+    "delta": 0.29999999999999716,
+    "code": "adjusted"
+   },
+   {
+    "set": 6,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 8,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 9,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 10,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 13,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 14,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 15,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 19,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 68.14,
+    "next_target": 68.14,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 21,
+    "target": 68.14,
+    "next_target": 68.71000000000001,
+    "decision": "progress",
+    "delta": 0.5700000000000074,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 68.71000000000001,
+    "next_target": 69.15,
+    "decision": "progress",
+    "delta": 0.4399999999999977,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 69.15,
+    "next_target": 69.15,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 24,
+    "target": 69.15,
+    "next_target": 69.15,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   }
+  ],
+  "fatigue/rule": [
+   {
+    "set": 1,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 2,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 6,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 8,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 9,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 10,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 13,
+    "target": 66.4,
+    "next_target": 64.4,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 14,
+    "target": 64.4,
+    "next_target": 62.400000000000006,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 15,
+    "target": 62.400000000000006,
+    "next_target": 60.400000000000006,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 60.400000000000006,
+    "next_target": 58.400000000000006,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 58.400000000000006,
+    "next_target": 56.400000000000006,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 56.400000000000006,
+    "next_target": 56.400000000000006,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 19,
+    "target": 56.400000000000006,
+    "next_target": 58.400000000000006,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 58.400000000000006,
+    "next_target": 60.400000000000006,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 60.400000000000006,
+    "next_target": 62.400000000000006,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 62.400000000000006,
+    "next_target": 64.4,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 64.4,
+    "next_target": 66.4,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   }
+  ],
+  "fatigue/fuzzy": [
+   {
+    "set": 1,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 66.4,
+    "next_target": 66.4,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 3,
+    "target": 66.4,
+    "next_target": 66.57000000000001,
+    "decision": "progress",
+    "delta": 0.1700000000000017,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 66.57000000000001,
+    "next_target": 67.10000000000001,
+    "decision": "progress",
+    "delta": 0.5300000000000011,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 67.10000000000001,
+    "next_target": 67.43,
+    "decision": "progress",
+    "delta": 0.3299999999999983,
+    "code": "adjusted"
+   },
+   {
+    "set": 6,
+    "target": 67.43,
+    "next_target": 67.43,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 67.43,
+    "next_target": 67.43,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 8,
+    "target": 67.43,
+    "next_target": 67.43,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 9,
+    "target": 67.43,
+    "next_target": 67.43,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 10,
+    "target": 67.43,
+    "next_target": 67.76,
+    "decision": "progress",
+    "delta": 0.3299999999999983,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 67.76,
+    "next_target": 67.76,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 67.76,
+    "next_target": 67.76,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 13,
+    "target": 67.76,
+    "next_target": 66.76,
+    "decision": "regress",
+    "delta": -1.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 14,
+    "target": 66.76,
+    "next_target": 65.76,
+    "decision": "regress",
+    "delta": -1.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 15,
+    "target": 65.76,
+    "next_target": 64.76,
+    "decision": "regress",
+    "delta": -1.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 64.76,
+    "next_target": 63.760000000000005,
+    "decision": "regress",
+    "delta": -1.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 63.760000000000005,
+    "next_target": 62.760000000000005,
+    "decision": "regress",
+    "delta": -1.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 62.760000000000005,
+    "next_target": 62.760000000000005,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 19,
+    "target": 62.760000000000005,
+    "next_target": 64.13000000000001,
+    "decision": "progress",
+    "delta": 1.3700000000000045,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 64.13000000000001,
+    "next_target": 65.12,
+    "decision": "progress",
+    "delta": 0.9899999999999949,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 65.12,
+    "next_target": 65.48,
+    "decision": "progress",
+    "delta": 0.35999999999999943,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 65.48,
+    "next_target": 65.83,
+    "decision": "progress",
+    "delta": 0.3499999999999943,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 65.83,
+    "next_target": 66.55,
+    "decision": "progress",
+    "delta": 0.7199999999999989,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 66.55,
+    "next_target": 67.44,
+    "decision": "progress",
+    "delta": 0.8900000000000006,
+    "code": "adjusted"
+   }
+  ],
+  "pain/rule": [
+   {
+    "set": 1,
+    "target": 60.199999999999996,
+    "next_target": 60.199999999999996,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 60.199999999999996,
+    "next_target": 62.199999999999996,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 62.199999999999996,
+    "next_target": 64.19999999999999,
+    "decision": "progress",
+    "delta": 1.999999999999993,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 64.19999999999999,
+    "next_target": 66.19999999999999,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 66.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "pain_discomfort"
+   },
+   {
+    "set": 6,
+    "target": 64.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 7,
+    "target": 64.19999999999999,
+    "next_target": 66.19999999999999,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 8,
+    "target": 66.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "pain_discomfort"
+   },
+   {
+    "set": 9,
+    "target": 64.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 10,
+    "target": 64.19999999999999,
+    "next_target": 66.19999999999999,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 66.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "pain_discomfort"
+   },
+   {
+    "set": 12,
+    "target": 64.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 13,
+    "target": 64.19999999999999,
+    "next_target": 66.19999999999999,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 14,
+    "target": 66.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "pain_discomfort"
+   },
+   {
+    "set": 15,
+    "target": 64.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 16,
+    "target": 64.19999999999999,
+    "next_target": 66.19999999999999,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 66.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "pain_discomfort"
+   },
+   {
+    "set": 18,
+    "target": 64.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 19,
+    "target": 64.19999999999999,
+    "next_target": 66.19999999999999,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 66.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "stop",
+    "delta": -2.0,
+    "code": "pain_stop"
+   },
+   {
+    "set": 21,
+    "target": 64.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 22,
+    "target": 64.19999999999999,
+    "next_target": 66.19999999999999,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 66.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "pain_discomfort"
+   },
+   {
+    "set": 24,
+    "target": 64.19999999999999,
+    "next_target": 64.19999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   }
+  ],
+  "pain/fuzzy": [
+   {
+    "set": 1,
+    "target": 60.199999999999996,
+    "next_target": 60.199999999999996,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 60.199999999999996,
+    "next_target": 61.88999999999999,
+    "decision": "progress",
+    "delta": 1.6899999999999977,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 61.88999999999999,
+    "next_target": 63.88999999999999,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 63.88999999999999,
+    "next_target": 65.88999999999999,
+    "decision": "progress",
+    "delta": 1.999999999999993,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 65.88999999999999,
+    "next_target": 67.88999999999999,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 6,
+    "target": 67.88999999999999,
+    "next_target": 65.88999999999999,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "pain_discomfort"
+   },
+   {
+    "set": 7,
+    "target": 65.88999999999999,
+    "next_target": 65.88999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 8,
+    "target": 65.88999999999999,
+    "next_target": 67.67999999999999,
+    "decision": "progress",
+    "delta": 1.7900000000000063,
+    "code": "adjusted"
+   },
+   {
+    "set": 9,
+    "target": 67.67999999999999,
+    "next_target": 65.67999999999999,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "pain_discomfort"
+   },
+   {
+    "set": 10,
+    "target": 65.67999999999999,
+    "next_target": 65.67999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 11,
+    "target": 65.67999999999999,
+    "next_target": 67.52999999999999,
+    "decision": "progress",
+    "delta": 1.8499999999999943,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 67.52999999999999,
+    "next_target": 65.52999999999999,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "pain_discomfort"
+   },
+   {
+    "set": 13,
+    "target": 65.52999999999999,
+    "next_target": 65.52999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 14,
+    "target": 65.52999999999999,
+    "next_target": 67.23999999999998,
+    "decision": "progress",
+    "delta": 1.7099999999999937,
+    "code": "adjusted"
+   },
+   {
+    "set": 15,
+    "target": 67.23999999999998,
+    "next_target": 65.23999999999998,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "pain_discomfort"
+   },
+   {
+    "set": 16,
+    "target": 65.23999999999998,
+    "next_target": 65.23999999999998,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 17,
+    "target": 65.23999999999998,
+    "next_target": 66.85999999999999,
+    "decision": "progress",
+    "delta": 1.6200000000000045,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 66.85999999999999,
+    "next_target": 64.85999999999999,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "pain_discomfort"
+   },
+   {
+    "set": 19,
+    "target": 64.85999999999999,
+    "next_target": 64.85999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 20,
+    "target": 64.85999999999999,
+    "next_target": 62.859999999999985,
+    "decision": "stop",
+    "delta": -2.0,
+    "code": "pain_stop"
+   },
+   {
+    "set": 21,
+    "target": 62.859999999999985,
+    "next_target": 62.859999999999985,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 22,
+    "target": 62.859999999999985,
+    "next_target": 64.48999999999998,
+    "decision": "progress",
+    "delta": 1.6299999999999955,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 64.48999999999998,
+    "next_target": 66.01999999999998,
+    "decision": "progress",
+    "delta": 1.5300000000000011,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 66.01999999999998,
+    "next_target": 64.01999999999998,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "pain_discomfort"
+   }
+  ],
+  "low_conf/rule": [
+   {
+    "set": 1,
+    "target": 58.8,
+    "next_target": 58.8,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 58.8,
+    "next_target": 60.8,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 60.8,
+    "next_target": 62.8,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 62.8,
+    "next_target": 64.8,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 64.8,
+    "next_target": 64.8,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 6,
+    "target": 64.8,
+    "next_target": 66.8,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 66.8,
+    "next_target": 66.8,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 8,
+    "target": 66.8,
+    "next_target": 68.8,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 9,
+    "target": 68.8,
+    "next_target": 68.8,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 10,
+    "target": 68.8,
+    "next_target": 70.8,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 12,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 13,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 14,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 15,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 16,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 17,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 18,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 20,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 21,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 70.8,
+    "next_target": 70.8,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   }
+  ],
+  "low_conf/fuzzy": [
+   {
+    "set": 1,
+    "target": 58.8,
+    "next_target": 58.8,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 58.8,
+    "next_target": 60.8,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 60.8,
+    "next_target": 62.8,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 62.8,
+    "next_target": 64.8,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 64.8,
+    "next_target": 64.8,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 6,
+    "target": 64.8,
+    "next_target": 66.8,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 66.8,
+    "next_target": 66.8,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 8,
+    "target": 66.8,
+    "next_target": 68.17,
+    "decision": "progress",
+    "delta": 1.3700000000000045,
+    "code": "adjusted"
+   },
+   {
+    "set": 9,
+    "target": 68.17,
+    "next_target": 68.17,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 10,
+    "target": 68.17,
+    "next_target": 69.47,
+    "decision": "progress",
+    "delta": 1.2999999999999972,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 69.47,
+    "next_target": 69.47,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 12,
+    "target": 69.47,
+    "next_target": 70.16,
+    "decision": "progress",
+    "delta": 0.6899999999999977,
+    "code": "adjusted"
+   },
+   {
+    "set": 13,
+    "target": 70.16,
+    "next_target": 70.16,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 14,
+    "target": 70.16,
+    "next_target": 70.16,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 15,
+    "target": 70.16,
+    "next_target": 70.16,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 16,
+    "target": 70.16,
+    "next_target": 70.16,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 17,
+    "target": 70.16,
+    "next_target": 70.16,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 18,
+    "target": 70.16,
+    "next_target": 71.27,
+    "decision": "progress",
+    "delta": 1.1099999999999994,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 71.27,
+    "next_target": 71.27,
+    "decision": "excluded",
+    "delta": 0.0,
+    "code": "excluded_pose"
+   },
+   {
+    "set": 20,
+    "target": 71.27,
+    "next_target": 72.53999999999999,
+    "decision": "progress",
+    "delta": 1.269999999999996,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 72.53999999999999,
+    "next_target": 73.05,
+    "decision": "progress",
+    "delta": 0.5100000000000051,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 73.05,
+    "next_target": 73.05,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 73.05,
+    "next_target": 73.05,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 73.05,
+    "next_target": 73.05,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   }
+  ],
+  "boundary/rule": [
+   {
+    "set": 1,
+    "target": 64.69999999999999,
+    "next_target": 64.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 64.69999999999999,
+    "next_target": 64.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 64.69999999999999,
+    "next_target": 64.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 64.69999999999999,
+    "next_target": 64.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 64.69999999999999,
+    "next_target": 64.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 6,
+    "target": 64.69999999999999,
+    "next_target": 66.69999999999999,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 66.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 8,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 9,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 10,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 12,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 13,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 14,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 15,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 16,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 18,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 68.69999999999999,
+    "next_target": 68.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   }
+  ],
+  "boundary/fuzzy": [
+   {
+    "set": 1,
+    "target": 64.69999999999999,
+    "next_target": 64.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 64.69999999999999,
+    "next_target": 64.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 64.69999999999999,
+    "next_target": 64.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 4,
+    "target": 64.69999999999999,
+    "next_target": 64.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 64.69999999999999,
+    "next_target": 64.69999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 6,
+    "target": 64.69999999999999,
+    "next_target": 65.94999999999999,
+    "decision": "progress",
+    "delta": 1.25,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 65.94999999999999,
+    "next_target": 67.94999999999999,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 8,
+    "target": 67.94999999999999,
+    "next_target": 68.07999999999998,
+    "decision": "progress",
+    "delta": 0.12999999999999545,
+    "code": "adjusted"
+   },
+   {
+    "set": 9,
+    "target": 68.07999999999998,
+    "next_target": 69.09999999999998,
+    "decision": "progress",
+    "delta": 1.019999999999996,
+    "code": "adjusted"
+   },
+   {
+    "set": 10,
+    "target": 69.09999999999998,
+    "next_target": 69.09999999999998,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 69.09999999999998,
+    "next_target": 69.09999999999998,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 12,
+    "target": 69.09999999999998,
+    "next_target": 69.44999999999997,
+    "decision": "progress",
+    "delta": 0.3499999999999943,
+    "code": "adjusted"
+   },
+   {
+    "set": 13,
+    "target": 69.44999999999997,
+    "next_target": 69.44999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 14,
+    "target": 69.44999999999997,
+    "next_target": 69.44999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 15,
+    "target": 69.44999999999997,
+    "next_target": 69.44999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 16,
+    "target": 69.44999999999997,
+    "next_target": 69.44999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 69.44999999999997,
+    "next_target": 69.44999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 18,
+    "target": 69.44999999999997,
+    "next_target": 69.44999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 69.44999999999997,
+    "next_target": 69.44999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 20,
+    "target": 69.44999999999997,
+    "next_target": 69.44999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 69.44999999999997,
+    "next_target": 69.44999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 22,
+    "target": 69.44999999999997,
+    "next_target": 69.44999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 69.44999999999997,
+    "next_target": 69.44999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 69.44999999999997,
+    "next_target": 69.44999999999997,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   }
+  ],
+  "default_start/rule": [
+   {
+    "set": 1,
+    "target": 60.0,
+    "next_target": 60.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 60.0,
+    "next_target": 62.0,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 62.0,
+    "next_target": 64.0,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 64.0,
+    "next_target": 66.0,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 66.0,
+    "next_target": 68.0,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 6,
+    "target": 68.0,
+    "next_target": 70.0,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 70.0,
+    "next_target": 72.0,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 8,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 9,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 10,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 13,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 14,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 15,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 72.0,
+    "next_target": 72.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   }
+  ],
+  "default_start/fuzzy": [
+   {
+    "set": 1,
+    "target": 60.0,
+    "next_target": 60.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 2,
+    "target": 60.0,
+    "next_target": 62.0,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 3,
+    "target": 62.0,
+    "next_target": 64.0,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 4,
+    "target": 64.0,
+    "next_target": 65.91,
+    "decision": "progress",
+    "delta": 1.9099999999999966,
+    "code": "adjusted"
+   },
+   {
+    "set": 5,
+    "target": 65.91,
+    "next_target": 67.91,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 6,
+    "target": 67.91,
+    "next_target": 69.06,
+    "decision": "progress",
+    "delta": 1.1500000000000057,
+    "code": "adjusted"
+   },
+   {
+    "set": 7,
+    "target": 69.06,
+    "next_target": 71.06,
+    "decision": "progress",
+    "delta": 2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 8,
+    "target": 71.06,
+    "next_target": 71.83,
+    "decision": "progress",
+    "delta": 0.769999999999996,
+    "code": "adjusted"
+   },
+   {
+    "set": 9,
+    "target": 71.83,
+    "next_target": 71.83,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 10,
+    "target": 71.83,
+    "next_target": 71.83,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 11,
+    "target": 71.83,
+    "next_target": 72.35,
+    "decision": "progress",
+    "delta": 0.519999999999996,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 72.35,
+    "next_target": 72.35,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 13,
+    "target": 72.35,
+    "next_target": 72.35,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 14,
+    "target": 72.35,
+    "next_target": 72.46,
+    "decision": "progress",
+    "delta": 0.10999999999999943,
+    "code": "adjusted"
+   },
+   {
+    "set": 15,
+    "target": 72.46,
+    "next_target": 72.63999999999999,
+    "decision": "progress",
+    "delta": 0.1799999999999926,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 72.63999999999999,
+    "next_target": 72.63999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 72.63999999999999,
+    "next_target": 72.63999999999999,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 18,
+    "target": 72.63999999999999,
+    "next_target": 73.21999999999998,
+    "decision": "progress",
+    "delta": 0.5799999999999983,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 73.21999999999998,
+    "next_target": 73.34999999999998,
+    "decision": "progress",
+    "delta": 0.12999999999999545,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 73.34999999999998,
+    "next_target": 73.34999999999998,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 73.34999999999998,
+    "next_target": 73.34999999999998,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 73.34999999999998,
+    "next_target": 73.34999999999998,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 73.34999999999998,
+    "next_target": 73.34999999999998,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 73.34999999999998,
+    "next_target": 73.34999999999998,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   }
+  ],
+  "small_rom/rule": [
+   {
+    "set": 1,
+    "target": 60.0,
+    "next_target": 58.0,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "severe_instability"
+   },
+   {
+    "set": 2,
+    "target": 58.0,
+    "next_target": 56.0,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "severe_instability"
+   },
+   {
+    "set": 3,
+    "target": 56.0,
+    "next_target": 54.0,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "severe_instability"
+   },
+   {
+    "set": 4,
+    "target": 54.0,
+    "next_target": 52.0,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "severe_instability"
+   },
+   {
+    "set": 5,
+    "target": 52.0,
+    "next_target": 50.0,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "severe_instability"
+   },
+   {
+    "set": 6,
+    "target": 50.0,
+    "next_target": 48.0,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "severe_instability"
+   },
+   {
+    "set": 7,
+    "target": 48.0,
+    "next_target": 46.0,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "severe_instability"
+   },
+   {
+    "set": 8,
+    "target": 46.0,
+    "next_target": 44.0,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 9,
+    "target": 44.0,
+    "next_target": 42.0,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 10,
+    "target": 42.0,
+    "next_target": 40.0,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 11,
+    "target": 40.0,
+    "next_target": 38.0,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 13,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 14,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 15,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 22,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 25,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 26,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 27,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 28,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 29,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 30,
+    "target": 38.0,
+    "next_target": 38.0,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   }
+  ],
+  "small_rom/fuzzy": [
+   {
+    "set": 1,
+    "target": 60.0,
+    "next_target": 58.5,
+    "decision": "regress",
+    "delta": -1.5,
+    "code": "severe_instability"
+   },
+   {
+    "set": 2,
+    "target": 58.5,
+    "next_target": 57.0,
+    "decision": "regress",
+    "delta": -1.5,
+    "code": "severe_instability"
+   },
+   {
+    "set": 3,
+    "target": 57.0,
+    "next_target": 55.41115702479339,
+    "decision": "regress",
+    "delta": -1.5888429752066102,
+    "code": "severe_instability"
+   },
+   {
+    "set": 4,
+    "target": 55.41115702479339,
+    "next_target": 53.8735340404536,
+    "decision": "regress",
+    "delta": -1.5376229843397908,
+    "code": "severe_instability"
+   },
+   {
+    "set": 5,
+    "target": 53.8735340404536,
+    "next_target": 52.24447312851491,
+    "decision": "regress",
+    "delta": -1.6290609119386872,
+    "code": "severe_instability"
+   },
+   {
+    "set": 6,
+    "target": 52.24447312851491,
+    "next_target": 50.62350205573385,
+    "decision": "regress",
+    "delta": -1.6209710727810602,
+    "code": "severe_instability"
+   },
+   {
+    "set": 7,
+    "target": 50.62350205573385,
+    "next_target": 48.847159409725805,
+    "decision": "regress",
+    "delta": -1.7763426460080467,
+    "code": "severe_instability"
+   },
+   {
+    "set": 8,
+    "target": 48.847159409725805,
+    "next_target": 46.97514236626618,
+    "decision": "regress",
+    "delta": -1.8720170434596284,
+    "code": "severe_instability"
+   },
+   {
+    "set": 9,
+    "target": 46.97514236626618,
+    "next_target": 45.10514236626618,
+    "decision": "regress",
+    "delta": -1.8699999999999974,
+    "code": "adjusted"
+   },
+   {
+    "set": 10,
+    "target": 45.10514236626618,
+    "next_target": 43.10514236626618,
+    "decision": "regress",
+    "delta": -2.0,
+    "code": "severe_instability"
+   },
+   {
+    "set": 11,
+    "target": 43.10514236626618,
+    "next_target": 41.69514236626618,
+    "decision": "regress",
+    "delta": -1.4099999999999966,
+    "code": "adjusted"
+   },
+   {
+    "set": 12,
+    "target": 41.69514236626618,
+    "next_target": 40.84514236626618,
+    "decision": "regress",
+    "delta": -0.8500000000000014,
+    "code": "adjusted"
+   },
+   {
+    "set": 13,
+    "target": 40.84514236626618,
+    "next_target": 40.84514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 14,
+    "target": 40.84514236626618,
+    "next_target": 40.84514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 15,
+    "target": 40.84514236626618,
+    "next_target": 40.28514236626618,
+    "decision": "regress",
+    "delta": -0.5600000000000023,
+    "code": "adjusted"
+   },
+   {
+    "set": 16,
+    "target": 40.28514236626618,
+    "next_target": 39.69514236626618,
+    "decision": "regress",
+    "delta": -0.5899999999999963,
+    "code": "adjusted"
+   },
+   {
+    "set": 17,
+    "target": 39.69514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "regress",
+    "delta": -0.4299999999999997,
+    "code": "adjusted"
+   },
+   {
+    "set": 18,
+    "target": 39.26514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 19,
+    "target": 39.26514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 20,
+    "target": 39.26514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 21,
+    "target": 39.26514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   },
+   {
+    "set": 22,
+    "target": 39.26514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 23,
+    "target": 39.26514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 24,
+    "target": 39.26514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 25,
+    "target": 39.26514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 26,
+    "target": 39.26514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 27,
+    "target": 39.26514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 28,
+    "target": 39.26514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 29,
+    "target": 39.26514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "adjusted"
+   },
+   {
+    "set": 30,
+    "target": 39.26514236626618,
+    "next_target": 39.26514236626618,
+    "decision": "maintain",
+    "delta": 0.0,
+    "code": "trend_hold"
+   }
+  ]
+ }
+}
