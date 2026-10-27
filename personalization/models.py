@@ -35,7 +35,7 @@ STATE_VERSION = 1           # PersonalState 저장 형식 버전
 LOG_VERSION = 1             # SessionLog 저장 형식 버전
 
 
-# 통증 입력 (UI 담당과 합의 전 가정값. PERSONALIZATION_INTEGRATION_NOTES.md #6)
+# 통증 입력 (UI 담당과 합의 전 가정값. PERSONALIZATION_INTEGRATION_NOTES.md #5)
 PAIN_NONE = 0               # 없음
 PAIN_DISCOMFORT = 1         # 약간 불편
 PAIN_STOP = 2               # 통증 -> 운동 중단 판단
@@ -500,7 +500,7 @@ class SessionLog:
       정답: 다음 항목의 수행 결과 (이웃한 항목을 이어 붙여 만든다)
 
     params 에는 이 세션에서 쓴 파라미터 전체를 남긴다. 파라미터가 바뀌어도 어떤 설정으로 낸 결정인지 구분할 수 있다.
-    통증 기록이 들어가므로 저장 위치는 앱·서버 담당과 협의한다 (PERSONALIZATION_INTEGRATION_NOTES.md #10, #12).
+    통증 기록이 들어가므로 저장 위치는 앱·서버 담당과 협의한다 (PERSONALIZATION_INTEGRATION_NOTES.md #7, #8).
     """
 
     session_id: str

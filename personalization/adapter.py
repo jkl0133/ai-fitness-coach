@@ -24,7 +24,7 @@
   세트 요약 JSON 의 세트별 반복 수(set_summary[].reps)대로 angles.csv 의 반복을 앞에서부터 나눈다.
   step5 를 실행할 때 쓴 --reps-per-set 값을 따로 넣을 필요가 없다.
 
-[step5 가 바뀌었을 때] (PERSONALIZATION_INTEGRATION_NOTES.md #3, #4)
+[step5 가 바뀌었을 때] (PERSONALIZATION_INTEGRATION_NOTES.md #2, #3)
   세트 요약 항목에 reps_detail([{rep, min_knee}, ...])이 있으면 그 값을 쓰고, angles.csv 는 필요 없다.
 """
 import csv
