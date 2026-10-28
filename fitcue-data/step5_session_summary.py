@@ -117,6 +117,7 @@ def main():
             bottom_hold = 0.0
         rep_rows.append(dict(
             rep=r["rep"], start_s=float(t[s]), end_s=float(t[e]),
+            start_frame=s, end_frame=e,
             min_knee=r["min_knee"],
             hip_at_min=None if np.isnan(hip[mf]) else float(hip[mf]),
             tremor=count_reversals(seg_k) >= TREMOR_REVERSALS if len(seg_k) else False,
@@ -135,8 +136,14 @@ def main():
     detected = ~np.isnan(knee_raw)
     missing_rate = float(1 - detected.mean()) if len(df) else 1.0
     vis_cols = [c for c in ("vis_hip", "vis_knee", "vis_ankle") if c in df]
-    mean_vis = float(df[vis_cols].stack().mean()) if vis_cols else float("nan")
-    pose_conf = round((1 - missing_rate) * (mean_vis if not np.isnan(mean_vis) else 1.0), 3)
+
+    def pose_confidence(sub):
+        """프레임 구간 sub(DataFrame)의 포즈 신뢰도 = (1 - 결측률) x 평균 가시성. 프레임이 없으면 None."""
+        if len(sub) == 0:
+            return None
+        miss = float(sub["knee"].isna().mean())
+        mv = float(sub[vis_cols].stack().mean()) if vis_cols else float("nan")
+        return round((1 - miss) * (mv if not np.isnan(mv) else 1.0), 3)
     knee_filled = pd.Series(knee_raw).interpolate(limit_direction="both")
     # 떨림(jitter)은 '프레임 간 잡음'만 재야 하므로 앞뒤를 모두 쓰는 중앙 이동 중앙값과 비교한다.
     # (과거 프레임만 쓰면 빠른 동작에서 지연 오차가 잡음으로 섞여 값이 부풀려진다. step4와 같은 방식)
@@ -161,7 +168,11 @@ def main():
                                   max=float(max(mins))) if mins else None)
         row["hip_angle"] = dict(avg=round(float(np.mean(hips)), 1)) if hips else None
         row["stability_score"] = score          # 우리 파트 추가 제안 (0~100)
-        row["pose_confidence"] = pose_conf      # 우리 파트 추가 제안 (0~1)
+        # 세트별 포즈 신뢰도: 이 세트의 첫 회차 시작 ~ 마지막 회차 끝 프레임만으로 계산 (회차가 없으면 null)
+        row["pose_confidence"] = (pose_confidence(df.iloc[ch[0]["start_frame"]:ch[-1]["end_frame"] + 1])
+                                  if ch else None)
+        # 회차별 최저 무릎각 (개인화 모듈 입력). rep 번호는 events 와 같은 전체 기준 번호
+        row["reps_detail"] = [dict(rep=x["rep"], min_knee=round(float(x["min_knee"]), 1)) for x in ch]
         set_summary.append(row)
         for x in ch:
             if x["tremor"]:
