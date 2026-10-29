@@ -17,7 +17,9 @@ DEFAULT_PARAMS = dict(
     calib_min_reps=5,             # 캘리브레이션에 필요한 최소 유효 반복 수
     default_target_rom=60.0,      # 데이터 부족 시 기본 목표 ROM (무릎각 120°)
     cap_margin_rom=10.0,          # 목표 확장 상한 = stable_rom + 이 값
-    abs_min_rom=20.0,             # 목표 ROM 절대 하한 (무릎각 160°)
+    abs_min_rom=50.0,             # 목표 ROM 절대 하한 (무릎각 130°)
+                                  # 반복 감지(fitcue-data RepCounter)가 무릎각 130° 보다 덜 내려간 동작은 세지 않으므로
+                                  # 그보다 얕은 목표는 달성해도 기록되지 않는다. 반복 기준이 바뀌면 이 값도 맞춘다.
     abs_max_rom=100.0,            # 목표 ROM 절대 상한 (무릎각 80°)
 
     # ---- stable_rom ----

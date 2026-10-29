@@ -165,7 +165,8 @@ SCENARIOS = [
 
     Scenario(
         key="small_rom", title="10 ROM 이 작은 사용자",
-        purpose="능력 35 인 사용자에게 기본 목표 60 으로 시작해도 할 수 있는 범위로 내려오는가",
+        purpose="능력 35 인 사용자에게 기본 목표 60 으로 시작하면 절대 하한 50 까지 내려와 멈추는가. "
+                "(실제로는 무릎각 130° 보다 덜 내려가는 사용자라 반복이 세지지 않아 대상이 아니다)",
         capacity=lambda i: 35.0, calib_comfort=None, n_sets=30,
     ),
 ]

@@ -897,12 +897,12 @@ def test_pipeline_limits():
     assert step.decision.delta_rom == 1.0
     assert ar.FLAG_CLAMPED_CAP in step.decision.reason["flags"]
 
-    # 절대 하한 (20)
-    st = _pipeline_state(current=20.5, cap=30.0, stable=25.0)
-    bad = _set(rom=20.5 * 0.6, target=20.5, stab=100.0)
+    # 절대 하한 (50, 무릎각 130°)
+    st = _pipeline_state(current=50.5, cap=60.0, stable=55.0)
+    bad = _set(rom=50.5 * 0.6, target=50.5, stab=100.0)
     step, decisions = _run(st, [bad, bad])
 
-    assert step.decision.next_target_rom == 20.0
+    assert step.decision.next_target_rom == 50.0
     assert ar.FLAG_CLAMPED_MIN in step.decision.reason["flags"]
 
     # 이미 절대 하한보다 낮은 목표는 끌어올리지도, 더 내리지도 않음
@@ -1149,7 +1149,7 @@ def test_pain_ceiling_bounds():
     assert ar.FLAG_PAIN_CEILING_FLOOR in step.decision.reason["flags"]
     assert step.decision.next_target_rom == 5.0
 
-    # 통증 상한이 절대 하한(20)보다 낮아도 하한이 상한을 넘기지 않음
+    # 통증 상한이 절대 하한(50)보다 낮아도 하한이 상한을 넘기지 않음
     st = _pipeline_state(current=20.5, cap=30.0, stable=20.5)
     step = ar.next_target(st, _set(rom=20.5, target=20.5, pain=2))
 
@@ -1210,6 +1210,7 @@ def test_pain_ceiling_disabled_is_old_behavior():
 def test_simulation_baseline_matches_old_implementation():
 
     # 두 개선을 끄면 기존 구현(fixtures/sim_baseline.json)과 결과가 같아야 한다
+    # (기존 구현 당시의 절대 하한 20 을 넣고 비교)
     import simulate_autoreg as sim
 
     here = os.path.dirname(os.path.abspath(__file__))
@@ -1217,7 +1218,7 @@ def test_simulation_baseline_matches_old_implementation():
     with open(os.path.join(here, "fixtures", "sim_baseline.json"), encoding="utf-8") as f:
         base = json.load(f)["runs"]
 
-    p = ar.make_params(**sim.VARIANTS["baseline"])
+    p = ar.make_params(**sim.VARIANTS["baseline"], abs_min_rom=20.0)
 
     for scn, runs in sim.run_all(params=p):
         for m, r in runs.items():
@@ -1289,8 +1290,8 @@ def test_simulation_scenarios_behave():
     # 기본값으로 시작: 늦은 캘리브레이션
     assert run("default_start").metrics["late_calibrated"]
 
-    # ROM 이 작은 사용자: 기본 목표 60 에서 많이 내려옴
-    assert run("small_rom").metrics["final_target"] < 45.0
+    # ROM 이 작은 사용자(능력 35): 기본 목표 60 에서 내려오다가 절대 하한 50 에서 멈춤
+    assert close(run("small_rom").metrics["final_target"], ar.DEFAULT_PARAMS["abs_min_rom"])
 
 
 def test_simulation_logs():
