@@ -9,23 +9,22 @@
       numpy 가 필요 없다.
 
   [파일 읽기 함수]  set_results_from_files
-      개발 중 검증(실제 영상 데이터 확인)용. angles.csv 와 세트 요약 JSON 파일을 읽어
-      세트마다 변환 함수에 넘긴다. angles.csv 에서 반복을 찾을 때 fitcue-data 의
-      pose_utils.RepCounter 를 그대로 import 해서 쓰므로 numpy 가 필요하다.
+      개발 중 검증(실제 영상 데이터 확인)용. 세트 요약 JSON 파일을 읽어 세트마다 변환 함수에 넘긴다.
 
-[파일을 쓸 때의 규칙] (개발 중 검증 단계에만 해당)
+[세트 요약 JSON 의 두 가지 형식]
+  - 새 형식 (2026-10-28 이후 step5, PERSONALIZATION_INTEGRATION_NOTES.md #2, #3 반영)
+      세트마다 reps_detail([{rep, min_knee}, ...])과 세트별 pose_confidence 가 들어 있다.
+      JSON 파일 하나로 충분하고 angles.csv 는 필요 없다. numpy 도 필요 없다.
+  - 예전 형식 (reps_detail 없음, pose_confidence 는 세션 전체 값 하나)
+      반복별 최저각을 angles.csv 에서 계산한다. 이때 fitcue-data 의 pose_utils.RepCounter 를
+      그대로 import 해서 쓰므로 numpy 가 필요하다.
+
+[예전 형식에서 angles.csv 를 같이 쓸 때의 규칙] (개발 중 검증 단계에만 해당)
   - angles.csv 와 세트 요약 JSON 은 같은 영상으로, 한 번에 이어서 만든다 (step2 -> step5).
   - 만든 파일은 직접 수정하지 않는다.
-  - step2·step5 는 저장 파일 이름이 고정이라 다음 영상을 돌리면 덮어써진다.
-    영상이 여러 개면 영상마다 이름을 바꿔 저장한다 (예: squat_01_angles.csv, squat_01_summary.json).
+  - 영상이 여러 개면 영상마다 이름을 바꿔 저장한다 (step2 --out, step5 --out).
+  - 세트 요약 JSON 의 세트별 반복 수(set_summary[].reps)대로 angles.csv 의 반복을 앞에서부터 나눈다.
   - 두 파일의 전체 반복 수가 다르면 서로 다른 실행에서 나온 파일로 보고 오류를 낸다.
-
-[세트 나누기]
-  세트 요약 JSON 의 세트별 반복 수(set_summary[].reps)대로 angles.csv 의 반복을 앞에서부터 나눈다.
-  step5 를 실행할 때 쓴 --reps-per-set 값을 따로 넣을 필요가 없다.
-
-[step5 가 바뀌었을 때] (PERSONALIZATION_INTEGRATION_NOTES.md #2, #3)
-  세트 요약 항목에 reps_detail([{rep, min_knee}, ...])이 있으면 그 값을 쓰고, angles.csv 는 필요 없다.
 """
 import csv
 import json
@@ -43,7 +42,8 @@ FITCUE_DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(_
 # source 에 남기는 출처 표시
 SRC_REPS_DETAIL = "step5_reps_detail"        # 세트 요약 JSON 의 reps_detail
 SRC_ANGLES_CSV = "angles_csv"                # angles.csv 에서 RepCounter 로 계산
-SRC_POSE_SESSION = "step5_session"           # 현재 step5 는 세션 전체 값 하나를 모든 세트에 넣음
+SRC_POSE_SET = "step5_set"                   # 새 형식: 세트별로 계산한 포즈 신뢰도
+SRC_POSE_SESSION = "step5_session"           # 예전 형식: 세션 전체 값 하나를 모든 세트에 넣음
 SRC_PAIN_ASSUMED = "assumed_none"            # 통증 입력이 없어서 0 으로 가정
 
 
@@ -156,9 +156,9 @@ def _split_by_counts(values, counts):
 
 
 def set_results_from_files(angles_csv, summary_json, target_rom=None, pain_levels=None):
-    """angles.csv + 세트 요약 JSON -> SetResult 목록 (세트 순서대로).
+    """세트 요약 JSON (+ 예전 형식이면 angles.csv) -> SetResult 목록 (세트 순서대로).
 
-    angles_csv:   reps_detail 이 모든 세트에 있으면 None 이어도 된다.
+    angles_csv:   새 형식 JSON(모든 세트에 reps_detail 있음)이면 None. 예전 형식일 때만 필요하다.
     target_rom:   주면 이 값을 쓰고, 없으면 JSON 의 목표 각도 범위에서 계산한다.
     pain_levels:  세트별 통증 목록. 없으면 통증 입력이 없는 데이터로 보고 모두 0 으로 넣고
                   source 에 assumed_none 을 남긴다.
@@ -214,9 +214,13 @@ def set_results_from_files(angles_csv, summary_json, target_rom=None, pain_level
 
     for entry, knees, pain in zip(sets, per_set_reps, pains):
 
-        source = {"pose_confidence": SRC_POSE_SESSION, **pain_source}
+        # reps_detail 과 세트별 pose_confidence 는 같은 step5 변경으로 함께 들어왔다.
+        # reps_detail 이 있으면 새 형식(세트별 신뢰도), 없으면 예전 형식(세션 값)으로 본다.
+        if entry.get("reps_detail") is not None:
+            source = {"pose_confidence": SRC_POSE_SET, **pain_source}
 
-        if entry.get("reps_detail") is None:
+        else:
+            source = {"pose_confidence": SRC_POSE_SESSION, **pain_source}
             source["rep_min_knee_deg"] = SRC_ANGLES_CSV
 
         results.append(set_result_from_summary(entry, target_rom, knees, pain, source))

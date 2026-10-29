@@ -21,7 +21,7 @@
 | 대상 | 필요한 것 |
 |---|---|
 | 개인화 엔진 (`autoreg` 등) | Python 3.10 이상. **추가 설치 없음** (표준 라이브러리만 사용) |
-| 어댑터의 파일 읽기 (`adapter.set_results_from_files`) | numpy (`fitcue-data/pose_utils.py` 가 사용) |
+| 어댑터의 파일 읽기 (`adapter.set_results_from_files`) | 새 형식 세트 요약 JSON 이면 추가 설치 없음. 예전 형식이라 `angles.csv` 를 같이 읽을 때만 numpy (`fitcue-data/pose_utils.py` 가 사용) |
 | 시뮬레이션 그래프 (`--plot`) | matplotlib |
 
 ### 테스트 실행
@@ -160,33 +160,32 @@ ROM = 180 - 최저 무릎각
 
 | 항목 | 내용 |
 |---|---|
-| **개인화가 가져오는 값** | 세트별 **반복별 최저 무릎각** (`angles.csv` 에서 `RepCounter` 로 계산), 세트별 **포즈 신뢰도** (세트 요약 JSON 의 `pose_confidence`) |
+| **개인화가 가져오는 값** | 세트 요약 JSON 의 세트별 **반복별 최저 무릎각** (`reps_detail`), 세트별 **포즈 신뢰도** (`pose_confidence`) |
 | **이 파트가 가져가는 값** | 다음 세트 목표 무릎각 범위 `[low, high]` — `step5 --target LOW HIGH` 와 같은 형식 |
-| **연동 방식** | 개인화 쪽 어댑터가 `angles.csv` 와 세트 요약 JSON 을 직접 읽습니다 (`adapter.set_results_from_files`). 별도 작업은 없고, 아래 파일 규칙을 따르면 됩니다 |
-| **지금 상태** | 세트 요약 JSON 에 반복별 최저각이 없어서 `angles.csv` 에서 다시 계산합니다 → [연동 노트 #3](PERSONALIZATION_INTEGRATION_NOTES.md) |
-| | 포즈 신뢰도가 세트별이 아니라 세션 값 하나입니다 → [#2](PERSONALIZATION_INTEGRATION_NOTES.md) |
+| **연동 방식** | 개인화 쪽 어댑터가 세트 요약 JSON 을 직접 읽습니다 (`adapter.set_results_from_files`). 별도 작업은 없습니다 |
+| **지금 상태** | 반복별 최저각·세트별 포즈 신뢰도는 step5 에 반영되었습니다 ([연동 노트 #2, #3](PERSONALIZATION_INTEGRATION_NOTES.md)) |
 | | 무릎각 130° 아래로 내려가지 않는 동작은 반복으로 세지 않습니다 → [#1](PERSONALIZATION_INTEGRATION_NOTES.md) |
 
-**어댑터 사용 예** (numpy 필요)
+**어댑터 사용 예**
 
 ```python
 import adapter
 
-sets = adapter.set_results_from_files("squat_01_angles.csv", "squat_01_summary.json")
+sets = adapter.set_results_from_files(None, "squat_01_summary.json")    # 세트 요약 JSON 하나로 충분
 
 for s in sets:
     step = ar.next_target(state, s)
     state = step.state
 ```
 
-**파일을 쓸 때의 규칙** (개발 중 검증 단계에만 해당. 실시간 앱에는 파일이 없습니다)
+**예전 형식의 세트 요약 JSON** (2026-10-28 이전 step5 로 만든 파일, `reps_detail` 없음)
 
-- `angles.csv` 와 세트 요약 JSON 은 **같은 영상으로, 한 번에 이어서** 만듭니다 (step2 → step5).
-- 만든 파일은 직접 수정하지 않습니다.
-- step2·step5 는 저장 파일 이름이 고정이라 다음 영상을 돌리면 덮어써집니다. 영상이 여러 개면 영상마다 이름을 바꿔 저장합니다.
-- 두 파일의 전체 반복 수가 다르면 어댑터가 오류를 냅니다.
+- 반복별 최저각이 없어서 `angles.csv` 를 같이 넘겨야 하고, numpy 가 필요합니다.
+  `adapter.set_results_from_files("squat_01_angles.csv", "squat_01_summary.json")`
+- 두 파일은 **같은 영상으로, 한 번에 이어서** 만든 것이어야 합니다 (step2 → step5). 전체 반복 수가 다르면 어댑터가 오류를 냅니다.
+- 영상이 여러 개면 영상마다 이름을 바꿔 저장합니다 (step2·step5 의 `--out`).
 
-**실시간 앱에서는** 파일 없이 `adapter.set_result_from_summary(세트 요약 항목, 목표 ROM, 반복별 최저각, 통증)` 으로 바로 변환하면 됩니다 (numpy 불필요).
+**실시간 앱에서는** 파일 없이 `adapter.set_result_from_summary(세트 요약 항목, 목표 ROM, 반복별 최저각, 통증)` 으로 바로 변환하면 됩니다.
 
 ### 5-2. 안정성 파트
 

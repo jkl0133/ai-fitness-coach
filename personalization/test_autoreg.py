@@ -1429,6 +1429,10 @@ def test_adapter_reps_detail_without_csv():
 
     assert results[0].rep_min_knee_deg == [110.0, 111.0]
 
+    # 새 형식은 세트별 신뢰도로 표시, angles.csv 출처 표시는 없음
+    assert results[0].source["pose_confidence"] == adapter.SRC_POSE_SET
+    assert results[0].source["rep_min_knee_deg"] == adapter.SRC_REPS_DETAIL
+
 
 def test_adapter_end_to_end():
 
