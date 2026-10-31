@@ -8,6 +8,7 @@
   python step5_session_summary.py --csv stability/dark_2m.csv --out dark.json
 
 ※ 아래 상수(PAUSE_*, TREMOR_*, 점수 가중치)는 '초기 제안값'이다. 촬영 데이터로 조정할 것.
+※ trunk_angle.avg/max 는 몸통 기울기(0°=곧게 섬). avg = 회차별 바닥 지점 값의 평균, max = 세트 중 최대. 기준 범위는 미정.
 ※ knee_angle.avg/min/max 는 '회차별 최저 무릎각(바닥 지점)'들의 통계로 정의했다(LLM 자료 예시와 일치). 팀과 확인 필요.
 """
 import argparse
@@ -96,6 +97,7 @@ def main():
     t = df["time_s"].to_numpy() if "time_s" in df else df["frame"].to_numpy() / a.fps
     knee_raw = df["knee"].to_numpy(dtype=float)
     hip = df["hip"].to_numpy(dtype=float) if "hip" in df else np.full(len(df), np.nan)
+    trunk = df["trunk"].to_numpy(dtype=float) if "trunk" in df else np.full(len(df), np.nan)
 
     # ---- 반복 감지 (pose_utils.RepCounter) ----
     rc = pu.RepCounter()
@@ -115,11 +117,14 @@ def main():
             bottom_hold = float(dts[seg_k <= floor].sum())
         else:
             bottom_hold = 0.0
+        tr_seg = trunk[s:e + 1]
         rep_rows.append(dict(
             rep=r["rep"], start_s=float(t[s]), end_s=float(t[e]),
             start_frame=s, end_frame=e,
             min_knee=r["min_knee"],
             hip_at_min=None if np.isnan(hip[mf]) else float(hip[mf]),
+            trunk_at_min=None if np.isnan(trunk[mf]) else float(trunk[mf]),
+            trunk_max=None if np.isnan(tr_seg).all() else float(np.nanmax(tr_seg)),
             tremor=count_reversals(seg_k) >= TREMOR_REVERSALS if len(seg_k) else False,
             pauses=detect_pause(seg_t, seg_k, pu.DOWN_TH, floor) if len(seg_k) > 2 else [],
             bottom_hold_s=round(bottom_hold, 2),
@@ -167,6 +172,13 @@ def main():
         row["knee_angle"] = (dict(avg=round(float(np.mean(mins)), 1), min=float(min(mins)),
                                   max=float(max(mins))) if mins else None)
         row["hip_angle"] = dict(avg=round(float(np.mean(hips)), 1)) if hips else None
+        # 몸통 기울기(수직선 기준, 0°=곧게 섬, 방향 구분 없음): avg = 회차별 바닥 지점 값의 평균, max = 세트 중 최대.
+        # 값만 제공한다. '과도한 숙임' 판단 기준은 정해지지 않았으며 코칭 파트와 합의 필요. 측정 불가면 null.
+        tr_bottom = [x["trunk_at_min"] for x in ch if x["trunk_at_min"] is not None]
+        tr_max = [x["trunk_max"] for x in ch if x["trunk_max"] is not None]
+        row["trunk_angle"] = (dict(avg=round(float(np.mean(tr_bottom)), 1) if tr_bottom else None,
+                                   max=round(float(max(tr_max)), 1))
+                              if tr_max else None)
         row["stability_score"] = score          # 우리 파트 추가 제안 (0~100)
         # 세트별 포즈 신뢰도: 이 세트의 첫 회차 시작 ~ 마지막 회차 끝 프레임만으로 계산 (회차가 없으면 null)
         row["pose_confidence"] = (pose_confidence(df.iloc[ch[0]["start_frame"]:ch[-1]["end_frame"] + 1])

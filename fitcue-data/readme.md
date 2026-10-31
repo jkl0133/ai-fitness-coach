@@ -24,7 +24,7 @@ pip install -r requirements.txt
 | `step2_angle.py` | 무릎·고관절·발목·몸통 기울기 계산 및 화면 표시. `--video`로 영상 지정, 영상 여러 개를 한 번에 처리 가능 | 영상 | `angles.csv` (또는 `--out` 경로, 여러 개면 `stability/<영상이름>.csv`) |
 | `step3_analyze.py` | 각도 그래프, 반복 횟수 카운트, 회차별 ROM | `angles.csv` | `angles_plot.png`, `rep_summary.csv` |
 | `step4_stability.py` | 조건별(조명·거리·각도) 안정성 비교 | `stability/*.csv` 또는 `angles.csv` | `stability_summary.csv` |
-| `step5_session_summary.py` | 프레임별 각도 → **세션 요약 JSON**(반복 수, 회차별 최저각 `reps_detail`, 각도 통계, 흔들림·멈춤 이벤트, 안정성 점수, 세트별 Pose 신뢰도). `--target 100 110`, `--reps-per-set 10` 옵션 | `angles.csv` | `session_summary.json` |
+| `step5_session_summary.py` | 프레임별 각도 → **세션 요약 JSON**(반복 수, 회차별 최저각 `reps_detail`, 각도 통계(무릎·고관절·몸통 기울기 `trunk_angle`), 흔들림·멈춤 이벤트, 안정성 점수, 세트별 Pose 신뢰도). `--target 100 110`, `--reps-per-set 10` 옵션 | `angles.csv` | `session_summary.json` |
 | `PORTING_SPEC.md` | 폰 앱으로 이식하기 위한 **언어 무관 명세서** (공식, 기준값, 확인 필요 항목) | – | – |
 | `gen_test_vectors.py` | `pose_utils.py` 결과로 이식 검증용 기준 값 생성 | – | `test_vectors.json` |
 
@@ -71,7 +71,7 @@ stability/
 | Ankle | 무릎–발목–발끝 내각 | |
 | Trunk | 엉덩이→어깨 벡터와 수직선의 각 | 0° = 곧게 섬, 방향 구분 없음 |
 
-- 모든 각도는 **내각**(직선 = 180°)입니다. 굴곡각(180° − 내각)이 필요하면 변환합니다. (팀 기준 확정 필요)
+- 모든 각도는 **내각**(직선 = 180°)입니다. 굴곡각(180° − 내각)이 필요하면 변환합니다.
 - 좌우 중 가시성(visibility) 합이 큰 쪽을 자동으로 선택합니다.
 - 필요한 관절의 가시성이 0.5 미만이면 해당 각도는 빈칸으로 저장됩니다.
 
