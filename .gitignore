@@ -3,3 +3,8 @@ __pycache__/
 *.png
 
 .env
+
+venv/
+.venv/
+env/
+ENV/
