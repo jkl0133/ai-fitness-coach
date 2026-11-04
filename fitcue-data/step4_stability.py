@@ -20,8 +20,10 @@ import os
 import numpy as np
 import pandas as pd
 
+import pose_utils as pu   # 반복 감지 기준값은 pose_utils 한 곳에서만 관리한다 (step3·step5와 항상 같은 값)
+
 FOLDER = "stability"
-DOWN_TH, UP_TH, SMOOTH = 130, 160, 5
+DOWN_TH, UP_TH, SMOOTH = pu.DOWN_TH, pu.UP_TH, pu.SMOOTH_WINDOW   # 값은 pose_utils.py 에서 바꾼다
 
 
 def count_reps(knee):
