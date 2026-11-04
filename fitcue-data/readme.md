@@ -25,6 +25,8 @@ pip install -r requirements.txt
 | `step3_analyze.py` | 각도 그래프, 반복 횟수 카운트, 회차별 ROM | `angles.csv` | `angles_plot.png`, `rep_summary.csv` |
 | `step4_stability.py` | 조건별(조명·거리·각도) 안정성 비교 | `stability/*.csv` 또는 `angles.csv` | `stability_summary.csv` |
 | `step5_session_summary.py` | 프레임별 각도 → **세션 요약 JSON**(반복 수, 회차별 최저각 `reps_detail`, 각도 통계(무릎·고관절·몸통 기울기 `trunk_angle`), 흔들림·멈춤 이벤트, 안정성 점수, 세트별 Pose 신뢰도). `--target 100 110`, `--reps-per-set 10` 옵션 | `angles.csv` | `session_summary.json` |
+| `self_adjust.py` | **자가조정(개인화)**: 세션 결과로 다음 세션 목표 무릎 각도를 조정, 사용자별 고관절-무릎 협응 모델·깊이 재현성 기준 관리. 방법은 `SELF_ADJUST.md` | `session_summary.json` (+ `angles.csv`) | `user_profile.json` |
+| `test_self_adjust.py` | `self_adjust.py` 검증 테스트 (`python test_self_adjust.py`) | – | 통과/실패 |
 | `PORTING_SPEC.md` | 폰 앱으로 이식하기 위한 **언어 무관 명세서** (공식, 기준값, 확인 필요 항목) | – | – |
 | `gen_test_vectors.py` | `pose_utils.py` 결과로 이식 검증용 기준 값 생성 | – | `test_vectors.json` |
 
@@ -33,7 +35,7 @@ pip install -r requirements.txt
 ```
 영상 → step2 → angles.csv → step3 (그래프·반복·ROM)
                          → step4 (안정성 비교)
-                         → step5 (세션 요약 JSON → 자가조정·LLM 입력)
+                         → step5 (세션 요약 JSON → 자가조정·LLM 입력) → self_adjust (다음 세션 --target)
 ```
 
 1. 영상을 이 폴더에 둡니다. 기본 영상 이름은 `squat_sample.mp4`이고, 다른 영상은 `--video`로 지정합니다.
@@ -41,6 +43,7 @@ pip install -r requirements.txt
 3. `python step3_analyze.py` — 그래프와 회차별 요약이 생성됩니다.
 4. `python step4_stability.py` — 안정성 지표를 계산합니다.
 5. `python step5_session_summary.py --target 100 110` — 세션 요약 JSON을 만듭니다. (이벤트·점수 기준은 초기값이며 조정 대상)
+6. `python self_adjust.py --summary session_summary.json --angles angles.csv` — 다음 세션 목표 각도를 계산해 `user_profile.json`에 저장합니다. 첫 세션은 보정, 이후에는 출력된 `--target`을 5번에 넣습니다. (자세한 내용: `SELF_ADJUST.md`)
 
 ### 조건별 안정성 비교
 
