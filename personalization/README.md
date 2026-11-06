@@ -33,7 +33,7 @@ cd personalization
 python test_autoreg.py
 ```
 
-`78개 테스트 모두 통과` 가 나오면 정상입니다.
+`82개 테스트 모두 통과` 가 나오면 정상입니다.
 (numpy 가 없으면 `angles.csv` 관련 테스트는 건너뜁니다.)
 
 ### 가장 짧은 사용 예
@@ -85,7 +85,7 @@ ROM = 180 - 최저 무릎각
 
 | 최저 무릎각 | ROM | 의미 |
 |---|---|---|
-| 130° | 50 | 이 모듈의 최소 목표 (반복 감지 기준과 같음) |
+| 125° | 55 | 이 모듈의 최소 목표 (반복 감지 기준 130° 보다 5° 여유) |
 | 120° | 60 | 얕은 스쿼트 (기본 목표) |
 | 90° | 90 | 하프 스쿼트 정도 |
 | 80° | 100 | 이 모듈의 최대 목표 |
@@ -192,10 +192,23 @@ for s in sets:
 
 | 항목 | 내용 |
 |---|---|
-| **개인화가 가져오는 값** | 세트별 **안정성 점수** (세트 요약 JSON 의 `stability_score`, 0~100, 높을수록 안정). 계산할 수 없으면 `None` |
+| **개인화가 가져오는 값** | 세트별 **안정성 점수** (세트 요약 JSON 의 `stability_score`, 0~100, 높을수록 안정). 계산할 수 없으면 `null` |
 | **이 파트가 가져가는 값** | 없음 |
-| **연동 방식** | 개인화 쪽 어댑터가 세트 요약 JSON 에서 직접 읽습니다. 별도 작업은 없고, 점수의 이름·범위·의미가 바뀌면 함께 맞추면 됩니다 |
-| **지금 상태** | 점수 계산 방식에는 관여하지 않고 **받은 값을 그대로** 씁니다. 범위·의미·결측 표기 확인 필요 → [#4](PERSONALIZATION_INTEGRATION_NOTES.md) |
+| **연동 방식** | 안정성 모듈(`stability/stability.py`)이 세트 요약 JSON 의 `stability_score` 를 사용자별 기준으로 다시 계산해 같은 자리에 넣은 JSON 을 만들고, 개인화 쪽 어댑터가 그 JSON 을 읽습니다. 개인화 코드는 고칠 필요가 없습니다 |
+| **지금 상태** | 점수의 범위·의미·빈 값 표기는 안정성 파트 답변으로 확정되었습니다 ([#4](PERSONALIZATION_INTEGRATION_NOTES.md)). 안정성 모듈은 `feat/stability` 브랜치에 있습니다 |
+
+**연결 순서**
+
+```
+step2 → angles.csv ─┬→ step5 → session_summary.json ─┐
+                    └────────────────────────────────┴→ stability.py → session_summary_stability.json → 개인화 어댑터
+```
+
+```python
+sets = adapter.set_results_from_files(None, "session_summary_stability.json")
+```
+
+- 점수를 계산할 수 없는 세트(반복 0회, 포즈 신뢰도 없음)는 `null` 이 되고, 개인화는 그 세트를 판단하지 않습니다(`excluded`).
 
 개인화에서 안정성 점수를 쓰는 기준 (조정 가능):
 
@@ -229,9 +242,32 @@ for s in sets:
 | 항목 | 내용 |
 |---|---|
 | **개인화가 가져오는 값** | 없음 |
-| **이 파트가 가져가는 값** | 세트마다 **판단 근거** `step.decision.reason` (dict), 세션 전체 기록 `SessionLog` |
-| **연동 방식** | `ar.next_target` 결과의 `step.decision.reason` 이나 저장된 세션 로그 JSON 에서 읽을 수 있습니다 |
+| **이 파트가 가져가는 값** | 세트마다 **판단 근거** `step.decision.reason` (dict), 세션 전체 기록 `SessionLog`, coach.py 에 넘길 **`context.json`** |
+| **연동 방식** | 개인화가 `context.json` 을 만들어 `coach.py --context` 로 넘깁니다 (아래). `step.decision.reason` 이나 세션 로그 JSON 에서 직접 읽을 수도 있습니다 |
 | **지금 상태** | 바로 쓸 수 있습니다 |
+
+**`context.json` 만들기** (`llm_context.py`)
+
+```python
+import llm_context as lc
+
+# 앱 통증 입력은 0~10. 개인화에는 0/1/2 로 바꿔 넣는다
+pain_level = lc.pain_level_from_0_10(app_pain)            # 0 -> 0, 1~3 -> 1, 4 이상 -> 2, None -> None
+
+# 세션이 끝나면 (log 는 이번 세션의 SessionLog)
+ctx = lc.build_coach_context(log, pain_0_10=[0, 0, 2], pain_area="무릎", user={"level": "초보"})
+lc.save_coach_context(ctx, "context.json")              # python coach.py session_summary.json --context context.json
+```
+
+| 필드 | 내용 |
+|---|---|
+| `user` | 사용자 정보. 앱에서 넘겨받은 값이 있을 때만 |
+| `pain_report` | `{reported, area, level_0_10}`. 앱의 0~10 값을 그대로, 세션에서 가장 높은 값. 통증 정보가 없으면 넣지 않음 |
+| `history` | 이전 세션 기록. **지금은 비워 둠** (`[]`) |
+| `personalization` | 마지막 결정, 다음 목표 각도, 세트별 결정(`sets[]`). coach.py 가 이 필드를 읽도록 바뀌기 전에는 쓰이지 않음 |
+| `personalization.sets[]` | 세트마다 결정, 이유, 그 세트에서 쓴 목표 각도(`target_angle_deg`)·**목표 범위(`target_angle_range_deg`)**, 다음 목표 각도. 세트마다 목표가 다를 수 있으므로 세트별 평가는 이 범위와 세트 요약의 `reps_detail` 을 비교하면 됨 |
+
+통증 4 이상이면 개인화는 `stop`, coach.py 도 LLM 호출 없이 중단 안내를 내서 두 파트의 중단 기준이 같습니다.
 
 **`reason` 의 주요 항목**
 
@@ -293,6 +329,7 @@ log.save("session_user1_0001.json")
 | `baseline.py` | 캘리브레이션, 안정 ROM·개인 상한 계산 |
 | `adjust.py` | 변화량 계산: 퍼지 로직(기본), 규칙 기반(비교용) |
 | `adapter.py` | 데이터 처리 파트의 출력 → `SetResult` 변환 |
+| `llm_context.py` | 앱 통증(0~10) → 개인화 통증(0/1/2) 변환, LLM 코칭용 `context.json` 만들기 |
 | `simulate_autoreg.py` | 가상 사용자 시뮬레이션 |
 | `test_autoreg.py` | 테스트 |
 | `fixtures/` | 테스트용 데이터 (가짜 `angles.csv`·세트 요약, 기존 구현 결과) |
@@ -308,7 +345,7 @@ log.save("session_user1_0001.json")
 | 이름 | 기본값 | 의미 |
 |---|---|---|
 | `default_target_rom` | 60 | 캘리브레이션 없이 시작할 때의 목표 ROM (무릎각 120°) |
-| `abs_min_rom` | 50 | 목표의 최소값 (무릎각 130°). 반복 감지 기준이 바뀌면 같이 바꿈 |
+| `abs_min_rom` | 55 | 목표의 최소값 (무릎각 125°). 반복 감지 기준(130°)보다 5° 깊게. 기준이 바뀌면 같이 바꿈 |
 | `abs_max_rom` | 100 | 목표의 최대값 (무릎각 80°) |
 | `cap_margin_rom` | 10 | 개인 상한 = 안정 ROM + 이 값 |
 | `angle_tol_deg` | 5 | 목표 무릎각 ± 허용폭 (게이지 구간) |
@@ -392,7 +429,8 @@ python simulate_autoreg.py --compare --seeds 20
 ## 10. 한계와 남은 일
 
 - **실제 영상 데이터로 아직 검증하지 않았습니다.** 지금의 값들은 시뮬레이션으로 정한 초기값입니다.
-- **무릎각 130° 까지 내려가지 못하는 사용자(ROM 50 미만)는 대상이 아닙니다.** 반복 감지가 그보다 얕은 동작은 세지 않아서 개인화에 쓸 데이터가 들어오지 않습니다. 그래서 목표의 최소값(`abs_min_rom`)을 50 으로 맞춰 두었습니다. 반복 감지 기준이 바뀌면 이 값도 바꿉니다 ([연동 노트 #1](PERSONALIZATION_INTEGRATION_NOTES.md)).
+- **무릎각 130° 까지 내려가지 못하는 사용자(ROM 50 미만)는 대상이 아닙니다.** 반복 감지가 그보다 얕은 동작은 세지 않아서 개인화에 쓸 데이터가 들어오지 않습니다.
+  목표를 정확히 130° 로 두면 목표대로 앉아도 측정 흔들림 때문에 대부분 세지지 않아서(가짜 데이터에서 23%), 목표의 최소값(`abs_min_rom`)은 5° 여유를 둔 **55 (무릎각 125°)** 입니다. 반복 감지 기준이 바뀌면 이 값도 바꿉니다 ([연동 노트 #1](PERSONALIZATION_INTEGRATION_NOTES.md)).
 - 테스트용 세트 요약 JSON(`fixtures/summary_sample.json`)은 step5 를 실제로 실행해서 만든 것이 아니라, step5 출력 형식을 보고 만든 가짜 데이터입니다.
 - 카메라가 깊이를 일정 비율로 적게 재는 경우, 목표 도달 규칙이 잘 하는 사용자의 목표를 낮출 수 있습니다 (시뮬레이션에서만 확인, 실제 여부는 미확인). 그런 오차가 확인되면 `reach_rule_enabled=False` 로 끌 수 있습니다.
 - 다른 파트와 협의할 사항은 [PERSONALIZATION_INTEGRATION_NOTES.md](PERSONALIZATION_INTEGRATION_NOTES.md) 에 정리되어 있습니다.

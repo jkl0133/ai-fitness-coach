@@ -17,9 +17,10 @@ DEFAULT_PARAMS = dict(
     calib_min_reps=5,             # 캘리브레이션에 필요한 최소 유효 반복 수
     default_target_rom=60.0,      # 데이터 부족 시 기본 목표 ROM (무릎각 120°)
     cap_margin_rom=10.0,          # 목표 확장 상한 = stable_rom + 이 값
-    abs_min_rom=50.0,             # 목표 ROM 절대 하한 (무릎각 130°)
-                                  # 반복 감지(fitcue-data RepCounter)가 무릎각 130° 보다 덜 내려간 동작은 세지 않으므로
-                                  # 그보다 얕은 목표는 달성해도 기록되지 않는다. 반복 기준이 바뀌면 이 값도 맞춘다.
+    abs_min_rom=55.0,             # 목표 ROM 절대 하한 (무릎각 125°)
+                                  # 반복 감지(fitcue-data RepCounter)는 무릎각이 130° 보다 작아져야 반복으로 센다.
+                                  # 목표를 정확히 130° 로 두면 목표대로 앉아도 측정 흔들림 때문에 대부분 세지지 않으므로
+                                  # 5° 여유를 둔다. 반복 기준이 바뀌면 (180 - 새 기준 각도 + 5) 로 맞춘다.
     abs_max_rom=100.0,            # 목표 ROM 절대 상한 (무릎각 80°)
 
     # ---- stable_rom ----
@@ -30,6 +31,11 @@ DEFAULT_PARAMS = dict(
     pose_conf_min=0.6,            # 미만이면 세트를 개인화 계산에서 제외(excluded)
     pain_unknown_blocks_increase=True,  # 통증 미입력(None)이면 목표 증가 금지
                                         # (앱은 사용자가 아무것도 안 누르면 0 을 보내는 것을 전제로 함)
+
+    # ---- 앱 통증 입력(0~10) -> 개인화 통증(0/1/2) ----
+    # 앱은 0~10 으로 받아 LLM 코칭에는 그대로 넘기고, 개인화에는 아래 기준으로 바꿔 넣는다.
+    pain_scale_discomfort_min=1,  # 이 값 이상이면 1 (약간 불편)
+    pain_scale_stop_min=4,        # 이 값 이상이면 2 (통증, 중단). LLM coach.py 의 중단 기준(4)과 같게 맞춤
 
     # ---- 통증 상한 ----
     # 통증이 보고된 세트의 목표(target_rom_used)에서 여유를 뺀 값을 상한으로 기억한다.

@@ -897,12 +897,12 @@ def test_pipeline_limits():
     assert step.decision.delta_rom == 1.0
     assert ar.FLAG_CLAMPED_CAP in step.decision.reason["flags"]
 
-    # 절대 하한 (50, 무릎각 130°)
-    st = _pipeline_state(current=50.5, cap=60.0, stable=55.0)
-    bad = _set(rom=50.5 * 0.6, target=50.5, stab=100.0)
+    # 절대 하한 (55, 무릎각 125°)
+    st = _pipeline_state(current=55.5, cap=65.0, stable=60.0)
+    bad = _set(rom=55.5 * 0.6, target=55.5, stab=100.0)
     step, decisions = _run(st, [bad, bad])
 
-    assert step.decision.next_target_rom == 50.0
+    assert step.decision.next_target_rom == 55.0
     assert ar.FLAG_CLAMPED_MIN in step.decision.reason["flags"]
 
     # 이미 절대 하한보다 낮은 목표는 끌어올리지도, 더 내리지도 않음
@@ -1149,7 +1149,7 @@ def test_pain_ceiling_bounds():
     assert ar.FLAG_PAIN_CEILING_FLOOR in step.decision.reason["flags"]
     assert step.decision.next_target_rom == 5.0
 
-    # 통증 상한이 절대 하한(50)보다 낮아도 하한이 상한을 넘기지 않음
+    # 통증 상한이 절대 하한(55)보다 낮아도 하한이 상한을 넘기지 않음
     st = _pipeline_state(current=20.5, cap=30.0, stable=20.5)
     step = ar.next_target(st, _set(rom=20.5, target=20.5, pain=2))
 
@@ -1290,7 +1290,7 @@ def test_simulation_scenarios_behave():
     # 기본값으로 시작: 늦은 캘리브레이션
     assert run("default_start").metrics["late_calibrated"]
 
-    # ROM 이 작은 사용자(능력 35): 기본 목표 60 에서 내려오다가 절대 하한 50 에서 멈춤
+    # ROM 이 작은 사용자(능력 35): 기본 목표 60 에서 내려오다가 절대 하한 55 에서 멈춤
     assert close(run("small_rom").metrics["final_target"], ar.DEFAULT_PARAMS["abs_min_rom"])
 
 
@@ -1449,6 +1449,108 @@ def test_adapter_end_to_end():
         state = step.state
 
     assert step.decision.decision in ar.DECISIONS
+
+
+# ======================================================================
+# LLM 코칭용 context.json
+# ======================================================================
+
+def test_pain_level_from_0_10():
+
+    import llm_context as lc
+
+    assert [lc.pain_level_from_0_10(v) for v in (0, 1, 3, 3.5, 4, 10)] == [0, 1, 1, 1, 2, 2]
+    assert lc.pain_level_from_0_10(None) is None                       # 정보 없음은 그대로
+
+    assert raises(ValueError, lc.pain_level_from_0_10, 11)
+    assert raises(ValueError, lc.pain_level_from_0_10, -1)
+    assert raises(ValueError, lc.pain_level_from_0_10, True)
+
+    # 바꾼 값은 개인화 입력으로 그대로 쓸 수 있음
+    s = ar.SetResult(target_rom_used=60, pain_level=lc.pain_level_from_0_10(5))
+    assert s.pain_level == ar.PAIN_STOP
+
+
+def _context_log(pains_0_10):
+    """세트마다 통증(0~10)을 바꿔 넣으며 엔진을 돌린 세션 로그."""
+
+    import llm_context as lc
+
+    log = ar.SessionLog.start("squat", ar.METHOD_FUZZY, ar.DEFAULT_PARAMS, session_id="ctx")
+    state = _pipeline_state()
+
+    for i, pain in enumerate(pains_0_10, start=1):
+        s = _set(**GOOD, pain=lc.pain_level_from_0_10(pain), idx=i)
+        state = ar.run_set(state, s, log=log).state
+
+    return log
+
+
+def test_coach_context_shape():
+
+    import llm_context as lc
+
+    log = _context_log([0, 0, 2])
+    ctx = lc.build_coach_context(log, pain_0_10=[0, 0, 2], pain_area="무릎", user={"level": "초보"})
+
+    assert ctx["user"] == {"level": "초보"}
+    assert ctx["history"] == []                                        # 지금은 비워 둠
+
+    # LLM 에는 0~10 값을 그대로, 세션에서 가장 높은 값으로
+    assert ctx["pain_report"] == {"reported": True, "area": "무릎", "level_0_10": 2}
+
+    p = ctx["personalization"]
+    last = log.entries[-1]["decision"]
+
+    assert p["decision"] == last["decision"]
+    assert p["next_angle_range_deg"] == last["next_angle_range_deg"]
+    assert [x["set_index"] for x in p["sets"]] == [1, 2, 3]
+    assert p["stopped"] is False
+
+    # 세트별 목표 범위: 그 세트에서 쓴 목표 기준 (세트마다 다를 수 있음)
+    for x, e in zip(p["sets"], log.entries):
+        assert x["target_angle_range_deg"] == e["evaluation"]["angle_range_deg"]
+        assert x["target_angle_range_deg"][0] <= x["target_angle_deg"] <= x["target_angle_range_deg"][1]
+
+    assert json.dumps(ctx, allow_nan=False)
+
+
+def test_coach_context_pain_cases():
+
+    import llm_context as lc
+
+    # 통증 4 이상 -> 개인화는 stop, LLM 에는 4 이상 그대로 (두 파트 모두 중단)
+    log = _context_log([0, 6])
+    ctx = lc.build_coach_context(log, pain_0_10=[0, 6])
+
+    assert ctx["personalization"]["stopped"] is True
+    assert ctx["pain_report"]["level_0_10"] == 6
+
+    # 통증 없음 -> reported False, 부위는 넣지 않음
+    ctx = lc.build_coach_context(_context_log([0]), pain_0_10=0, pain_area="무릎")
+    assert ctx["pain_report"] == {"reported": False, "area": None, "level_0_10": 0}
+
+    # 통증 정보가 없으면 pain_report 를 넣지 않음
+    ctx = lc.build_coach_context(_context_log([None]), pain_0_10=[None])
+    assert "pain_report" not in ctx
+
+    # 세트가 없는 로그
+    empty = ar.SessionLog.start("squat", ar.METHOD_FUZZY, ar.DEFAULT_PARAMS)
+    assert "personalization" not in lc.build_coach_context(empty)
+
+    assert raises(ValueError, lc.build_coach_context, empty, [3, 12])
+
+
+def test_coach_context_save():
+
+    import llm_context as lc
+
+    ctx = lc.build_coach_context(_context_log([0, 0]), pain_0_10=0)
+    path = os.path.join(tempfile.mkdtemp(), "context.json")
+    lc.save_coach_context(ctx, path)
+
+    with open(path, encoding="utf-8") as f:
+        assert json.load(f) == ctx
 
 
 if __name__ == "__main__":
