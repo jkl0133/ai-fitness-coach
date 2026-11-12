@@ -1,0 +1,129 @@
+# FitCue — AI 기반 맞춤형 운동 자세 보조 시스템
+
+산학실전캡스톤3 · 팀 **올헬스** · 멘토 올포랜드
+
+운동 영상(카메라)에서 **관절 각도**를 뽑아 반복 횟수·흔들림·안정성을 계산하고, 사용자별 **목표 가동범위(ROM)를 자동 조정**한 뒤, 결과를 **LLM 코칭 문장**으로 바꿔 주는 파이프라인입니다. 현재 대상 운동은 **스쿼트(측면 촬영)** 입니다.
+
+```
+카메라/영상 ─► fitcue-data ─► stability ─► personalization ─► LLM_coaching ─► 코칭 문장
+              (각도·횟수·요약)  (안정성 점수)  (목표 ROM 조정)     (규칙 + LLM)
+```
+
+## 폴더 구성
+
+| 폴더 | 역할 | 자세한 설명 |
+|---|---|---|
+| `fitcue-data/` | MediaPipe 랜드마크 → 관절 각도 → 반복 횟수 → 세션 요약 JSON (step1~5), 핵심 계산 모듈 `pose_utils.py` | `fitcue-data/readme.md` |
+| `stability/` | 사용자별 안정성 점수 (흔들림·멈춤·협응·깊이 재현성) | `stability/README.md` |
+| `personalization/` | 세트 결과로 다음 목표 ROM을 조정하는 자가조정 엔진 | `personalization/README.md` |
+| `LLM_coaching/` | 규칙 엔진 + LLM(Claude/OpenAI/mock)으로 코칭 피드백 생성 | `LLM_coaching/README.md` |
+
+각 폴더는 필요한 값(임계값 등)을 자기 폴더 안에서 관리하지만, 반복 감지 기준 `DOWN_TH`/`UP_TH`는 `fitcue-data/pose_utils.py` **한 곳**에서만 바꿉니다.
+
+## 설치
+
+**Python 3.10 ~ 3.11** 이 필요합니다 (`mediapipe==0.10.14` 고정). 가상환경은 **저장소 루트에 하나만** 만듭니다.
+
+```powershell
+# Windows PowerShell
+python -m venv venv
+.\venv\Scripts\Activate.ps1          # 실행 정책 오류가 나면: Set-ExecutionPolicy -Scope Process RemoteSigned
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+```bash
+# macOS / Linux
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+- `venv/`, `.env`, `__pycache__/`, `*.png`, `*.jpg` 는 `.gitignore` 로 제외되어 있습니다.
+- 설치 중 `UnicodeDecodeError`(cp949)가 나면 `requirements.txt` 에 한글 주석이 들어간 것입니다. 이 파일은 영문(ASCII)만 유지하세요.
+- LLM 코칭을 실제 API로 쓸 때만 키가 필요합니다. `LLM_coaching/.env.example` 을 `LLM_coaching/.env` 로 복사해 키를 넣습니다 (mock 모드는 키 불필요).
+
+### requirements.txt 내용
+
+| 패키지 | 쓰는 곳 |
+|---|---|
+| `mediapipe==0.10.14`, `protobuf==4.25.9` | 포즈 추정 (`fitcue-data/step1,2`) — 최신 버전은 `mp.solutions` 가 없어 동작하지 않음 |
+| `opencv-python`, `opencv-contrib-python` | 카메라·영상 읽기와 화면 표시 |
+| `numpy`, `pandas` | 각도 계산, CSV 처리 (`pose_utils`, step2~5, `stability`) |
+| `matplotlib` | 각도 그래프 (`step3`) |
+| `anthropic`, `openai`, `python-dotenv` | LLM 코칭 (`LLM_coaching/coach.py`) |
+
+`personalization/` 은 표준 라이브러리만 사용합니다 (그래프 `--plot` 만 matplotlib).
+
+## 사용법
+
+모든 명령은 해당 폴더로 이동한 뒤 실행합니다. 아래는 **처음부터 끝까지** 한 번 돌려 보는 순서입니다.
+
+### 1) 각도 추출과 세션 요약 — `fitcue-data/`
+
+```bash
+cd fitcue-data
+python step2_angle.py
+```
+
+실행하면 입력을 고르는 메뉴가 나옵니다.
+
+| 선택 | 설명 |
+|---|---|
+| 1. 컴퓨터 카메라 | 웹캠으로 촬영. `s`/스페이스로 기록 시작, `q`/ESC 로 종료 |
+| 2. 스마트폰 카메라 | 폰의 IP 카메라 앱 주소를 입력 (같은 Wi-Fi). 또는 폰을 웹캠으로 쓰는 앱을 카메라 번호로 선택 |
+| 3. 영상 파일 | 파일 경로 입력. 여러 개면 `stability/<영상이름>.csv` 로 각각 저장 |
+
+메뉴 없이 바로 실행하려면 `--camera 0`, `--phone <주소>`, `--video <파일>` 옵션을 씁니다. 결과는 `angles.csv` 입니다.
+
+```bash
+python step3_analyze.py          # 각도 그래프, 반복 횟수, 회차별 ROM  -> angles_plot.png, rep_summary.csv
+python step4_stability.py        # 조건별(조명·거리·각도) 안정성 비교   -> stability_summary.csv
+python step5_session_summary.py  # 세션 요약 JSON                       -> session_summary.json
+python step5_session_summary.py --target 100 110 --reps-per-set 10   # 목표 범위, 세트당 횟수 지정
+```
+
+### 2) 안정성 점수 — `stability/`
+
+```bash
+cd ../stability
+python stability.py --summary ../fitcue-data/session_summary.json --angles ../fitcue-data/angles.csv
+# -> session_summary_stability.json (개인화 입력), stability_profile.json (사용자별 기준)
+```
+
+### 3) 목표 ROM 자가조정 — `personalization/`
+
+세트 결과를 받아 다음 목표 ROM을 조정합니다. 코드에서 `adapter` / `autoreg` 로 불러 쓰는 구조이고, 사용 예는 `personalization/README.md` 의 "가장 짧은 사용 예"를 보세요. 동작 확인은 아래 명령입니다.
+
+```bash
+cd ../personalization
+python simulate_autoreg.py                 # 가상 사용자로 규칙·퍼지 비교 표
+python simulate_autoreg.py --plot --save-logs   # 그래프·세션 로그를 sim_output/ 에 저장
+```
+
+### 4) LLM 코칭 — `LLM_coaching/`
+
+```bash
+cd ../LLM_coaching
+python coach.py sample_session_summary.json --context sample_context.json            # mock (키 불필요)
+python coach.py ../fitcue-data/session_summary.json                                   # 위 1)의 결과 사용
+python coach.py sample_session_summary.json --context sample_context.json --provider claude   # 또는 openai (.env 필요)
+```
+
+통증 4 이상이면 코칭 대신 중단 안내가 나오는 등 안전 규칙이 LLM보다 먼저 적용됩니다.
+
+## 테스트
+
+```bash
+cd fitcue-data      && python test_pose_utils.py    # 각도·반복 감지 (이식 검증용 test_vectors.json 과 같은 기준)
+cd stability        && python test_stability.py     # 15개
+cd personalization  && python test_autoreg.py       # 82개
+```
+
+## 알려진 한계와 진행 중인 항목
+
+- 측면 촬영 스쿼트만 대상입니다. 정면·대각선·다른 운동은 아직 기준이 없습니다.
+- `stability` 의 협응 판정이 정상 스쿼트를 이탈로 잡을 수 있어 실제 영상 기준 조정이 필요합니다 (팀 논의 중).
+- `LLM_coaching/coach.py` 는 아직 개인화 결과(구간별 목표 범위)와 몸통 기울기(`trunk_angle`)를 사용하지 않습니다. 몸통 기울기의 '과도한 숙임' 기준도 미정입니다.
+- 이 코드는 운동 보조 연구용이며 의료 진단이나 치료를 대체하지 않습니다.
