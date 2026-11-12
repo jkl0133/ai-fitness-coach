@@ -21,10 +21,10 @@ pip install -r requirements.txt
 | `pose_utils.py` | **핵심 계산 모듈**: 각도 계산, 가시성 기준, 반복 감지(실시간 가능). cv2·mediapipe 불필요 | 좌표 | 각도·반복 결과 |
 | `test_pose_utils.py` | `pose_utils.py` 검증 테스트 (`python test_pose_utils.py`). 앱으로 이식한 코드도 같은 값이 나와야 함 | – | 통과/실패 |
 | `step1_landmarks.py` | 설치·동작 확인용. 랜드마크 33개를 영상에 표시 (분석에는 불필요) | 영상 | 화면 표시 |
-| `step2_angle.py` | 무릎·고관절·발목·몸통 기울기 계산 및 화면 표시 | 영상 | `angles.csv` |
+| `step2_angle.py` | 무릎·고관절·발목·몸통 기울기 계산 및 화면 표시. `--video`로 영상 지정, 영상 여러 개를 한 번에 처리 가능 | 영상 | `angles.csv` (또는 `--out` 경로, 여러 개면 `stability/<영상이름>.csv`) |
 | `step3_analyze.py` | 각도 그래프, 반복 횟수 카운트, 회차별 ROM | `angles.csv` | `angles_plot.png`, `rep_summary.csv` |
 | `step4_stability.py` | 조건별(조명·거리·각도) 안정성 비교 | `stability/*.csv` 또는 `angles.csv` | `stability_summary.csv` |
-| `step5_session_summary.py` | 프레임별 각도 → **세션 요약 JSON**(반복 수, 회차별 최저각 `reps_detail`, 각도 통계, 흔들림·멈춤 이벤트, 안정성 점수, 세트별 Pose 신뢰도). `--target 100 110`, `--reps-per-set 10` 옵션 | `angles.csv` | `session_summary.json` |
+| `step5_session_summary.py` | 프레임별 각도 → **세션 요약 JSON**(반복 수, 회차별 최저각 `reps_detail`, 각도 통계(무릎·고관절·몸통 기울기 `trunk_angle`), 흔들림·멈춤 이벤트, 안정성 점수, 세트별 Pose 신뢰도). `--target 100 110`, `--reps-per-set 10` 옵션 | `angles.csv` | `session_summary.json` |
 | `PORTING_SPEC.md` | 폰 앱으로 이식하기 위한 **언어 무관 명세서** (공식, 기준값, 확인 필요 항목) | – | – |
 | `gen_test_vectors.py` | `pose_utils.py` 결과로 이식 검증용 기준 값 생성 | – | `test_vectors.json` |
 
@@ -36,15 +36,22 @@ pip install -r requirements.txt
                          → step5 (세션 요약 JSON → 자가조정·LLM 입력)
 ```
 
-1. 영상(`squat_sample.mp4`)을 이 폴더에 둡니다. 다른 이름이면 `step2_angle.py`의 `SOURCE`를 수정합니다.
-2. `python step2_angle.py` — 영상 창에서 `q` 또는 `ESC`로 종료하면 `angles.csv`가 저장됩니다.
+1. 영상을 이 폴더에 둡니다. 기본 영상 이름은 `squat_sample.mp4`이고, 다른 영상은 `--video`로 지정합니다.
+2. `python step2_angle.py --video squat.mp4` — 영상 창에서 `q` 또는 `ESC`로 종료하면 `angles.csv`가 저장됩니다. (`--video` 없이 실행하면 `squat_sample.mp4`)
 3. `python step3_analyze.py` — 그래프와 회차별 요약이 생성됩니다.
 4. `python step4_stability.py` — 안정성 지표를 계산합니다.
 5. `python step5_session_summary.py --target 100 110` — 세션 요약 JSON을 만듭니다. (이벤트·점수 기준은 초기값이며 조정 대상)
 
 ### 조건별 안정성 비교
 
-조명·거리·각도 등 **조건을 하나씩만 바꿔** 같은 동작을 촬영한 뒤, 각 영상의 `angles.csv`를 `stability/` 폴더에 조건이 드러나는 이름으로 넣고 `step4`를 실행합니다.
+조명·거리·각도 등 **조건을 하나씩만 바꿔** 같은 동작을 촬영합니다. 촬영 시작 직후에 운동을 시작하고 끝나면 바로 종료하면 비교가 정확합니다. 영상 파일 이름에 조건을 넣어 두고(예: `bright_2m_side.mp4`) 한 번에 처리합니다.
+
+```
+python step2_angle.py --video bright_2m_side.mp4 dark_2m_side.mp4 bright_3m_side.mp4
+python step4_stability.py
+```
+
+영상이 2개 이상이면 화면 없이 처리하고 `stability/<영상이름>.csv`로 자동 저장합니다. 영상 하나만 처리하려면 `--out stability/bright_2m_side.csv`처럼 저장 위치를 지정하면 됩니다. 이미 만든 `angles.csv`는 `stability/` 폴더에 조건이 드러나는 이름으로 옮겨도 됩니다.
 
 ```
 stability/
@@ -78,7 +85,8 @@ stability/
 
 | 지표 | 의미 | 좋은 방향 |
 |---|---|---|
-| `missing_pct` | 각도가 비어 있는 프레임 비율 | 낮을수록 |
+| `missing_pct` | 영상 전체에서 각도가 비어 있는 프레임 비율 | 낮을수록 |
+| `missing_active_pct` | 운동 구간(첫 반복 시작~마지막 반복 끝)만으로 잰 결측률. 영상 앞뒤 준비 시간의 영향이 없어 조건 비교에 우선 사용 | 낮을수록 |
 | `jitter_deg` | 프레임 간 각도 떨림 | 낮을수록 |
 | `reps` | 감지된 반복 횟수 (실제 횟수와 같아야 함) | 일치 |
 | `min_knee_mean` | 회차별 최소 무릎각 평균 | – |
@@ -88,9 +96,9 @@ stability/
 
 | 값 | 위치 | 기본값 | 설명 |
 |---|---|---|---|
-| `SOURCE` | step2 | `squat_sample.mp4` | 입력 영상 |
+| `SOURCE` | step2 | `squat_sample.mp4` | `--video`를 주지 않았을 때 쓰는 입력 영상 |
 | `VIS` | step2 | 0.5 | 가시성 기준 |
-| `DOWN_TH` / `UP_TH` | step3, step4 | 130 / 160 | 반복 카운트 기준 (무릎 내각) |
+| `DOWN_TH` / `UP_TH` | `pose_utils.py` (step3, step4, step5 가 import) | 130 / 160 | 반복 카운트 기준 (무릎 내각). 바꿀 때는 pose_utils.py 한 곳만 수정 |
 | `FPS` | step3 | 30 | 영상 fps (시간 축에만 영향) |
 
 ## 주의사항

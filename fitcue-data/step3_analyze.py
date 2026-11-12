@@ -8,11 +8,13 @@ import matplotlib
 matplotlib.use("Agg")  # 창 없이 파일로 저장
 import matplotlib.pyplot as plt
 
+import pose_utils as pu   # 반복 감지 기준값은 pose_utils 한 곳에서만 관리한다 (step4·step5와 항상 같은 값)
+
 CSV = "angles.csv"
 FPS = 30            # 영상 fps (모르면 30으로 두면 됨. 초 단위 값만 영향)
-DOWN_TH = 100       # 무릎 내각이 이 값보다 작으면 '내려간 상태'
-UP_TH = 160         # 무릎 내각이 이 값보다 크면 '선 상태' (히스테리시스)
-SMOOTH = 5          # 이동 중앙값 윈도우(프레임)
+DOWN_TH = pu.DOWN_TH   # 무릎 내각이 이 값보다 작으면 '내려간 상태' (값은 pose_utils.py 에서 바꾼다)
+UP_TH = pu.UP_TH       # 무릎 내각이 이 값보다 크면 '선 상태' (히스테리시스)
+SMOOTH = pu.SMOOTH_WINDOW  # 이동 중앙값 윈도우(프레임)
 
 df = pd.read_csv(CSV)
 t = df["frame"] / FPS

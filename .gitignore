@@ -1,1 +1,11 @@
 __pycache__/
+
+*.png
+*.jpg
+
+.env
+
+venv/
+.venv/
+env/
+ENV/

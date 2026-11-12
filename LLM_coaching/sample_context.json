@@ -1,0 +1,14 @@
+{
+  "_설명": "step5에 없는 정보(사용자 프로필, 통증 신고, 이전 기록). 앱/개인화 파트에서 채워서 넘겨주는 값",
+  "user": {
+    "nickname": "테스트사용자",
+    "level": "초보",
+    "goal": "하체 근력 + 무릎 통증 없이 스쿼트",
+    "notes": "사무직, 하루 8시간 이상 앉아서 근무"
+  },
+  "pain_report": {"reported": false, "area": null, "level_0_10": 0},
+  "history": [
+    {"date": "2026-10-23", "in_range_rate": 0.4, "knee_min_avg_deg": 118.0},
+    {"date": "2026-10-27", "in_range_rate": 0.5, "knee_min_avg_deg": 112.5}
+  ]
+}
