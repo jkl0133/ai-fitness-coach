@@ -1,0 +1,4 @@
+# FitCue: install everything from the repo root with  pip install -r requirements.txt
+# Needs Python 3.10-3.11 (mediapipe 0.10.14)
+-r fitcue-data/requirements.txt
+-r LLM_coaching/requirements.txt
