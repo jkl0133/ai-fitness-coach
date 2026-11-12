@@ -27,7 +27,7 @@
 ```powershell
 # Windows PowerShell
 python -m venv venv
-.\venv\Scripts\Activate.ps1          # 실행 정책 오류가 나면: Set-ExecutionPolicy -Scope Process RemoteSigned
+venv\Scripts\activate                  # 실행 정책 오류가 나면: Set-ExecutionPolicy -Scope Process RemoteSigned
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
