@@ -1,130 +1,830 @@
-<!DOCTYPE html>
-<html lang="ko">
-<head>
+<!doctype html>
+<html lang="ko"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
 <title>FitCue</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; color: #222; }
-  h1 { font-size: 1.5rem; }
-  fieldset { border: 1px solid #ddd; border-radius: 8px; margin-bottom: 12px; }
-  label { display: block; margin: 8px 0 4px; font-size: .9rem; }
-  input, select, button { font-size: 1rem; padding: 6px; }
-  input[type=number] { width: 80px; }
-  button { background: #2563eb; color: #fff; border: 0; border-radius: 6px; padding: 10px 18px; cursor: pointer; }
-  button:disabled { background: #999; }
-  .card { border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin-top: 12px; }
-  .cue { background: #f3f6ff; border-radius: 6px; padding: 8px; margin: 6px 0; }
-  .evidence { color: #666; font-size: .85rem; }
-  pre { background: #f6f6f6; padding: 8px; overflow: auto; font-size: .8rem; }
-  .err { color: #c00; }
-  .pick { display: flex; gap: 8px; }
-  .pbtn { flex: 1; text-align: center; padding: 16px 6px; margin: 0; border-radius: 10px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
-  .pbtn.alt { background: #475569; }
-  .hint { font-size: .8rem; color: #666; margin: 8px 0 0; }
-  .link { display: inline; color: #2563eb; text-decoration: underline; cursor: pointer; margin: 0; font-size: inherit; }
-  .chosen { margin-top: 8px; font-size: .9rem; background: #eef6ee; border-radius: 6px; padding: 6px 8px; }
-  #pv { width: 100%; margin-top: 8px; border-radius: 8px; max-height: 50vh; }
-  button#btn { width: 100%; }
-</style>
-</head>
-<body>
-<h1>FitCue 스쿼트 코치</h1>
-<p><a href="/live" style="font-weight:700;color:#2563eb">▶ 실시간 촬영·분석 (HTTPS 필요)</a></p>
+ :root{--bg:#0b1220;--card:#131c2e;--card2:#192540;--line:#25344f;--tx:#e8eefc;--mut:#8ea0bf;
+       --blue:#3b82f6;--blue2:#2563eb;--green:#22c55e;--yellow:#facc15;--red:#ef4444}
+ *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+ html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif}
+ body{min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+ #app{max-width:480px;margin:0 auto;padding:12px 16px 28px}
+ header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 14px}
+ .logo{font-weight:800;font-size:20px;letter-spacing:.2px} .logo b{color:var(--blue)}
+ .steps{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mut)}
+ .steps span{display:flex;align-items:center;gap:4px}
+ .steps i{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--card2);border:1px solid var(--line);font-size:11px;font-weight:700}
+ .steps .on{color:var(--tx)} .steps .on i{background:var(--blue);border-color:var(--blue);color:#fff}
+ .steps .done i{background:var(--green);border-color:var(--green);color:#052e16}
+ h1{font-size:22px;margin:0 0 4px} .sub{color:var(--mut);font-size:14px;margin:0 0 16px}
+ .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+ .card h2{font-size:15px;margin:0 0 10px} .lab{display:block;font-size:13px;color:var(--mut);margin:10px 0 6px}
+ select,input[type=number],input[type=password],input[type=text]{width:100%;background:#0e172a;border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:12px;font-size:16px}
+ input[type=range]{width:100%}
+ .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ .rom{display:flex;align-items:center;gap:8px} .rom span{color:var(--mut);white-space:nowrap;flex:none} .rom input{width:96px;flex:none;text-align:center}
+ .badge{display:inline-block;background:#0e2a1d;color:#86efac;border:1px solid #14532d;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;margin-bottom:6px}
+ .tile{background:#0e172a;border:2px solid var(--line);border-radius:14px;color:var(--tx);padding:16px 8px;text-align:center;cursor:pointer;font:inherit;width:100%}
+ .tile .ic{font-size:28px;display:block;margin-bottom:6px} .tile b{display:block;font-size:15px} .tile small{color:var(--mut);font-size:12px}
+ .tile[aria-pressed=true]{border-color:var(--blue);background:#10224a} .tile:disabled{opacity:.45;cursor:not-allowed}
+ button.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:700;color:#fff;background:var(--blue2);margin-top:12px;cursor:pointer;font-family:inherit}
+ button.btn.g{background:#15803d} button.btn.r{background:#b91c1c} button.btn.s{background:#26364f} button.btn:disabled{opacity:.45}
+ .row{display:flex;gap:8px} .row>*{flex:1}
+ .note{font-size:12.5px;color:var(--mut);line-height:1.5;margin:8px 0 0} .warn{color:#fcd34d}
+ .err{background:#2a1214;border:1px solid #7f1d1d;color:#fecaca;border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px;line-height:1.5}
+ details summary{cursor:pointer;color:var(--mut);font-size:14px}
+ a,.link{color:#93c5fd}
+ /* 실시간 화면 */
+ #stage{position:relative;width:100%;height:64vh;max-height:640px;min-height:300px;background:#000;border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+ #stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+ #stage canvas{pointer-events:none} .mirror{transform:scaleX(-1)}
+ .chip{position:absolute;background:#000a;border-radius:10px;padding:6px 10px;font-weight:700;font-size:14px;text-shadow:0 1px 2px #000}
+ #chipAngle{left:10px;top:10px;font-size:20px} #chipInfo{left:10px;top:52px;font-size:13px;color:#cbd5e1}
+ #gauge{position:absolute;right:10px;top:12%;bottom:12%;width:30px;border-radius:15px;background:linear-gradient(#0f172a,#1e293b);border:1px solid #475569}
+ #gauge .band{position:absolute;left:0;right:0;background:#22c55eaa;border-top:2px solid #86efac;border-bottom:2px solid #86efac}
+ #gauge .needle{position:absolute;left:-6px;right:-6px;height:6px;border-radius:3px;background:#fff;box-shadow:0 0 6px #000;transition:top .05s linear}
+ #gauge .needle.in{background:#4ade80} #gauge .needle.deep{background:#f59e0b}
+ #gauge .warnzone{position:absolute;left:0;right:0;bottom:0;background:#f59e0b55;border-top:1px dashed #f59e0b}
+ #verdict.warn{outline:2px solid #f59e0b} #verdict.warn #vtxt{color:#fbbf24}
+ #gtop,#gbot{position:absolute;right:8px;font-size:11px;color:#cbd5e1;text-shadow:0 1px 2px #000;width:36px;text-align:center}
+ #gtop{top:calc(12% - 18px)} #gbot{bottom:calc(12% - 18px)}
+ #gtarget{position:absolute;right:46px;font-size:12px;font-weight:700;color:#86efac;text-shadow:0 1px 2px #000;white-space:nowrap}
+ #verdict{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);display:none;align-items:center;gap:8px;background:#000b;border-radius:14px;padding:8px 14px;font-weight:800;white-space:nowrap}
+ #verdict .ox{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:20px;color:#fff}
+ #verdict.ok .ox{background:var(--green)} #verdict.no .ox{background:var(--red)}
+ #msg{position:absolute;left:8px;right:8px;bottom:10px;text-align:center;font-weight:700;color:#fde047;text-shadow:0 1px 3px #000;font-size:14px}
+ #count{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:120px;font-weight:800;color:#fff;text-shadow:0 2px 8px #000}
+ #loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#000b;font-weight:700}
+ /* 통증 입력 */
+ #pain{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:10}
+ #pain .sheet{width:100%;max-width:480px;background:var(--card);border-radius:20px 20px 0 0;padding:16px 16px 24px;border:1px solid var(--line)}
+ .chips{display:flex;gap:8px;flex-wrap:wrap} .chips button{flex:1;min-width:70px;padding:12px;border-radius:12px;border:2px solid var(--line);background:#0e172a;color:var(--tx);font:inherit;font-weight:700}
+ .chips button[aria-pressed=true]{border-color:var(--red);background:#3a1417}
+ /* 리포트 */
+ .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+ .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+ .stat small{color:var(--mut);font-size:12px;display:block} .stat b{font-size:24px} .stat b em{font-size:13px;font-style:normal;color:var(--mut);font-weight:600}
+ .nextbox{background:#0e2a1d;border:1px solid #14532d;border-radius:14px;padding:12px;margin:10px 0;text-align:center}
+ .nextbox b{display:block;font-size:30px;color:#86efac;margin-top:2px} .nextbox small{color:#9fd5b3}
+ .cue{background:#0e172a;border-left:4px solid var(--blue);border-radius:10px;padding:10px 12px;margin:8px 0;line-height:1.5}
+ .cue small{display:block;color:var(--mut);margin-top:4px}
+ ul{padding-left:20px;margin:6px 0} li{margin:3px 0;line-height:1.5}
+ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;background:#0e172a;border-radius:10px;padding:10px;max-height:320px;overflow:auto}
+ .coach{background:linear-gradient(180deg,#14213d,#131c2e);border-color:#2a4272}
+ .ver{margin-top:18px;text-align:center;font-size:11px;color:#51617f}
+ [hidden]{display:none!important}
+</style></head>
+<body><div id="app">
+<header>
+ <div class="logo">Fit<b>Cue</b></div>
+ <div class="steps" id="steps"><span id="st1" class="on"><i>1</i>운동 선택</span><span id="st2"><i>2</i>분석</span><span id="st3"><i>3</i>리포트</span></div>
+</header>
 
-<form id="f">
-  <fieldset>
-    <label>스쿼트 측면 영상 (어깨~발목이 모두 보이게, 폰을 세워 고정)</label>
-    <div class="pick">
-      <label class="pbtn">📷 카메라로 촬영<input type="file" id="cam" accept="video/*" capture="environment" hidden></label>
-      <label class="pbtn alt">🎞 영상 업로드<input type="file" id="up" accept="video/*" hidden></label>
-    </div>
-    <p class="hint">촬영은 폰의 기본 카메라 앱이 열립니다 (컴퓨터에서는 파일 선택창). 촬영이 끝나면 자동으로 선택됩니다.<br>
-      이미 만든 각도 파일은 <label class="link">angles.csv 올리기<input type="file" id="csvf" accept=".csv" hidden></label></p>
-    <div id="chosen" class="chosen" hidden></div>
-    <video id="pv" controls playsinline hidden></video>
-  </fieldset>
-  <fieldset>
-    <label>목표 무릎 각도 (내각)</label>
-    <input type="number" id="lo" value="100"> ~ <input type="number" id="hi" value="110"> °
-    <label>세트당 횟수 (0 = 전체를 1세트)</label>
-    <input type="number" id="rps" value="0">
-    <label>접근 키 (서버에 FITCUE_API_KEY 를 설정한 경우만)</label>
-    <input type="password" id="key" autocomplete="off">
-    <label>코칭 생성</label>
-    <select id="provider">
-      <option value="mock">mock (API 키 없이)</option>
-      <option value="claude">Claude</option>
-      <option value="openai">OpenAI</option>
-    </select>
-  </fieldset>
-  <button id="btn">분석하기</button>
-</form>
+<main>
+<!-- 1단계: 운동 선택 + 입력 방식 -->
+<section id="s-setup">
+ <h1>오늘의 운동</h1>
+ <p class="sub">스마트폰 카메라만으로 자세를 분석하고 맞춤 코칭을 받아요.</p>
 
-<div id="out"></div>
+ <div class="card" id="acctOut">
+  <h2>내 기록 저장 <small style="color:var(--mut);font-weight:400">(선택)</small></h2>
+  <p class="note" style="margin:0 0 8px">이름과 PIN 으로 로그인하면 운동 기록과 개인화 목표가 저장되어 다음 운동에 이어져요. 로그인 없이도 쓸 수 있어요 (저장되지 않음).</p>
+  <div class="two"><input id="uName" placeholder="이름 (2~20자)" autocomplete="username" maxlength="20"><input id="uPin" type="password" placeholder="PIN (4자 이상)" autocomplete="current-password" maxlength="32"></div>
+  <div class="row"><button class="btn s" id="bLogin" type="button">로그인</button><button class="btn" id="bSignup" type="button">가입</button></div>
+  <div class="err" id="acctErr" hidden></div>
+ </div>
+ <div class="card" id="acctIn" hidden>
+  <h2>👤 <span id="uShow"></span>님</h2>
+  <p class="note" id="savedInfo" style="margin:0 0 4px"></p>
+  <div class="row"><button class="btn s" id="bHist" type="button">내 기록</button><button class="btn s" id="bResetState" type="button">목표 처음부터</button></div>
+  <button class="btn s" id="bLogout" type="button">로그아웃</button>
+ </div>
 
-<script>
+ <div class="card">
+  <h2>운동 선택</h2>
+  <select id="exercise" aria-label="운동 선택"></select>
+  <p class="note" id="exTip"></p>
+ </div>
+
+ <div class="card">
+  <h2>입력 방식</h2>
+  <div class="two">
+   <button type="button" class="tile" id="tLive" data-mode="live" aria-pressed="false"><span class="ic">🎥</span><b>실시간 촬영</b><small>화면을 보며 바로 분석</small></button>
+   <button type="button" class="tile" id="tUp" data-mode="upload" aria-pressed="false"><span class="ic">🎞</span><b>영상 업로드</b><small>촬영·저장된 영상 분석</small></button>
+  </div>
+  <p class="note warn" id="liveWarn" hidden>실시간 촬영은 HTTPS(또는 localhost) 주소에서만 카메라를 열 수 있어요. 지금 주소에서는 영상 업로드를 사용하세요. (방법은 server/README.md)</p>
+ </div>
+
+ <div class="card">
+  <span class="badge">보편적 안전 기준 · 자동 설정</span>
+  <h2>목표 깊이 (무릎 각도)</h2>
+  <div class="rom"><input type="number" id="depth" inputmode="numeric" aria-label="목표 깊이 각도"><span>° 이하</span></div>
+  <p class="note" id="depthNote">무릎 각도가 이 값 이하까지 내려가면 달성이에요. 더 깊이 앉아도 괜찮지만, 목표보다 30° 넘게 깊으면 경고가 떠요.</p>
+  <label class="lab" for="rps">세트당 횟수 <small>(영상 업로드용, 0 = 전체를 1세트. 실시간 촬영은 세트 종료 버튼으로 나눕니다)</small></label>
+  <input type="number" id="rps" inputmode="numeric" value="0" min="0">
+  <p class="note">180°는 완전히 편 상태이고, 숫자가 작을수록 깊이 앉은 것입니다.</p>
+ </div>
+
+ <details class="card">
+  <summary>코칭 설정</summary>
+  <label class="lab" for="provider">코칭 생성 방식</label>
+  <select id="provider"><option value="mock">mock (API 키 없이)</option><option value="claude">Claude</option><option value="openai">OpenAI</option></select>
+  <label class="lab" for="key">접근 키 <small>(서버에 FITCUE_API_KEY 를 설정한 경우만)</small></label>
+  <input type="password" id="key" autocomplete="off">
+ </details>
+
+ <div class="err" id="setupErr" hidden></div>
+ <button class="btn" id="bGo">운동 시작</button>
+</section>
+
+<!-- 2단계 A: 실시간 촬영 -->
+<section id="s-live" hidden>
+ <div id="stage">
+  <video id="v" playsinline muted autoplay></video><canvas id="c"></canvas>
+  <div class="chip" id="chipAngle">무릎 -</div><div class="chip" id="chipInfo">대기</div>
+  <div id="gauge"><div class="band" id="gBand"></div><div class="warnzone" id="gWarn"></div><div class="needle" id="gNeedle"></div></div>
+  <div id="gtop">180°</div><div id="gbot">60°</div><div id="gtarget"></div>
+  <div id="verdict"><span class="ox" id="vox">O</span><span id="vtxt"></span></div>
+  <div id="count"></div><div id="msg"></div><div id="loading">모델 불러오는 중…</div>
+ </div>
+ <p class="note" id="camlabel"></p>
+ <div class="err" id="camerr" hidden></div>
+ <div class="row">
+  <button class="btn s" id="bFlip" disabled>전/후면</button>
+  <button class="btn s" id="bPain" disabled>통증/불편 입력</button>
+ </div>
+ <button class="btn g" id="bRec" disabled>녹화 시작 (5초 뒤)</button>
+ <button class="btn r" id="bStop" disabled>세트 종료</button>
+ <div class="card" id="rest" hidden></div>
+ <div class="card" id="out" hidden></div>
+ <button class="btn g" id="bRetry" hidden>다시 분석</button>
+ <button class="btn s" id="bBackL">← 처음으로</button>
+</section>
+
+<!-- 2단계 B: 영상 업로드 -->
+<section id="s-upload" hidden>
+ <h1>영상 분석</h1>
+ <p class="sub" id="upTip">어깨~발목이 모두 보이게, 폰을 세워 고정하고 촬영하세요.</p>
+ <div class="card">
+  <div class="two">
+   <label class="tile" style="display:block"><span class="ic">📷</span><b>카메라로 촬영</b><small>폰 기본 카메라 앱</small><input type="file" id="cam" accept="video/*" capture="environment" hidden></label>
+   <label class="tile" style="display:block"><span class="ic">🎞</span><b>영상 선택</b><small>저장된 영상 파일</small><input type="file" id="up" accept="video/*" hidden></label>
+  </div>
+  <p class="note">컴퓨터에서는 두 버튼 모두 파일 선택창이 열립니다. 이미 만든 각도 파일은 <label class="link" style="text-decoration:underline;cursor:pointer">angles.csv 올리기<input type="file" id="csvf" accept=".csv" hidden></label></p>
+  <div class="note" id="chosen" hidden></div>
+  <video id="pv" controls playsinline hidden style="width:100%;margin-top:10px;border-radius:12px;max-height:48vh;background:#000"></video>
+ </div>
+ <div class="err" id="upErr" hidden></div>
+ <button class="btn" id="bAnalyze" disabled>분석하기</button>
+ <button class="btn s" id="bBackU">← 처음으로</button>
+</section>
+
+<!-- 내 기록 -->
+<section id="s-history" hidden>
+ <h1>내 운동 기록</h1>
+ <p class="sub" id="histSub"></p>
+ <div id="histChart"></div><div id="histList"></div>
+ <button class="btn s" id="bHistBack" type="button">← 돌아가기</button>
+ <details class="card"><summary style="color:#fca5a5">계정 삭제</summary>
+  <p class="note">계정과 모든 운동 기록(통증 입력 포함)이 지워지고 되돌릴 수 없어요.</p>
+  <button class="btn r" id="bDelAcct" type="button">계정과 기록 모두 삭제</button></details>
+</section>
+
+<!-- 3단계: 리포트 -->
+<section id="s-report" hidden>
+ <h1>운동 결과 리포트</h1>
+ <p class="sub" id="repSub"></p>
+ <div id="report"></div>
+ <button class="btn s" id="bCsv" hidden>마지막 세트 각도 CSV 저장</button>
+ <button class="btn" id="bAgain">새 운동 시작</button>
+</section>
+</main>
+
+<!-- 통증/불편 입력 -->
+<div id="pain" role="dialog" aria-modal="true" aria-label="통증 입력">
+ <div class="sheet">
+  <h2 style="margin:0 0 10px">통증/불편 입력</h2>
+  <span class="lab" style="margin-top:0">부위</span>
+  <div class="chips" id="painArea"><button type="button" aria-pressed="true">무릎</button><button type="button" aria-pressed="false">허리</button><button type="button" aria-pressed="false">발목</button><button type="button" aria-pressed="false">기타</button></div>
+  <label class="lab" for="painLvl">강도 <b id="painVal" style="color:var(--tx)">3</b> / 10</label>
+  <input type="range" id="painLvl" min="1" max="10" value="3">
+  <p class="note">입력한 통증은 코칭에 반영됩니다. 강도가 높으면 운동을 멈추도록 안내합니다.</p>
+  <div class="row"><button class="btn s" id="painCancel" type="button">취소</button><button class="btn r" id="painSave" type="button">기록</button></div>
+ </div>
+</div>
+<p class="ver">FitCue UI v9</p>
+</div>
+
+<script type="module">
+import * as core from "/static/fitcue_core.js";
+
+const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODELS = ["/static/models/pose_landmarker_full.task",
+  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task"];
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const isNum = x => typeof x === "number" && Number.isFinite(x);
+const secure = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
 
-let file = null, source = "";
+/* ------------------------------------------------------------ 화면 전환 */
+const STEP = { "s-setup": 1, "s-history": 1, "s-live": 2, "s-upload": 2, "s-report": 3 };
+function show(id) {
+  for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== id;
+  const n = STEP[id];
+  for (let i = 1; i <= 3; i++) $("st" + i).className = i < n ? "done" : i === n ? "on" : "";
+  window.scrollTo(0, 0);
+}
+
+/* ------------------------------------------------------------ 1단계: 운동·방식·설정 */
+let exercises = [], mode = "upload", lastSettings = null;
+try { $("key").value = sessionStorage.getItem("fitcue_key") || ""; } catch {}
+
+function setMode(m) {
+  if (m === "live" && !secure) m = "upload";
+  mode = m;
+  $("tLive").setAttribute("aria-pressed", m === "live");
+  $("tUp").setAttribute("aria-pressed", m === "upload");
+  $("bGo").textContent = m === "live" ? "카메라 켜고 시작" : "영상 고르러 가기";
+}
+$("tLive").onclick = () => setMode("live");
+$("tUp").onclick = () => setMode("upload");
+if (!secure) { $("tLive").disabled = true; $("liveWarn").hidden = false; }
+
+function applyExercise() {
+  const ex = exercises.find(e => e.id === $("exercise").value);
+  if (!ex) return;
+  const d0 = isNum(ex.target_depth) ? ex.target_depth : (isNum(ex.target_low) ? (ex.target_low + ex.target_high) / 2 : null);
+  if (d0 !== null) $("depth").value = d0;
+  $("exTip").textContent = ex.tip || "";
+  $("upTip").textContent = (ex.name || "") + " " + (ex.view ? ex.view + " " : "") + "영상 — " + (ex.tip || "");
+}
+async function loadExercises() {
+  try {
+    const r = await fetch("/api/exercises"); if (!r.ok) throw 0;
+    exercises = await r.json();
+  } catch {
+    exercises = [{ id: "squat", name: "스쿼트", enabled: true, target_depth: 110, target_low: 105, target_high: 115, tip: "어깨~발목이 모두 보이게 옆에서 촬영하세요." }];
+  }
+  $("exercise").innerHTML = exercises.map(e => `<option value="${esc(e.id)}"${e.enabled ? "" : " disabled"}>${esc(e.name)}${e.enabled ? "" : " (준비 중)"}</option>`).join("");
+  const first = exercises.find(e => e.enabled); if (first) $("exercise").value = first.id;
+  applyExercise();
+}
+$("exercise").onchange = async () => { applyExercise(); await refreshSaved(); };
+setMode(new URLSearchParams(location.search).get("mode") === "live" ? "live" : (secure ? "live" : "upload"));
+await loadExercises();
+
+const HALF = 5, DEEP = 30;            // 서버에 보내는 범위 반폭 / 목표보다 이만큼 이상 깊으면 경고 (서버 personal.DEEP_MARGIN_DEG 와 같은 값)
+const depthOf = r => (r[0] + r[1]) / 2;
+function readSettings() {
+  const d = parseFloat($("depth").value), rps = parseInt($("rps").value || "0", 10);
+  const lo = d - HALF, hi = d + HALF;                       // 서버·엔진에는 깊이 ± 5° 범위로 보낸다 (가운데 = 입력한 깊이)
+  const err = m => { $("setupErr").hidden = false; $("setupErr").textContent = m; return null; };
+  if (!isNum(d) || !(HALF <= d && d <= 180 - HALF)) return err(`목표 깊이는 ${HALF}~${180 - HALF} 사이 각도로 입력하세요.`);
+  if (!Number.isInteger(rps) || rps < 0 || rps > 1000) return err("세트당 횟수는 0~1000 사이 정수여야 합니다.");
+  $("setupErr").hidden = true;
+  try { sessionStorage.setItem("fitcue_key", $("key").value); } catch {}
+  const useSaved = !!(savedState && Math.round(d) === savedState.d);   // 저장된 목표 그대로면 이어받기
+  return lastSettings = { exercise: $("exercise").value, d, lo, hi, rps, provider: $("provider").value, key: $("key").value, useSaved };
+}
+let token = "", me = null, savedState = null, dbSession = null;
+try { token = localStorage.getItem("fitcue_token") || ""; } catch {}
+const setToken = t => { token = t || ""; try { t ? localStorage.setItem("fitcue_token", t) : localStorage.removeItem("fitcue_token"); } catch {} };
+const authHeaders = (extra = {}) => {
+  const h = { ...extra };
+  if ($("key").value) h["X-API-Key"] = $("key").value;      // 서버 공용 접근 키
+  if (token) h["Authorization"] = "Bearer " + token;        // 내 계정 로그인 토큰
+  return h;
+};
+
+$("bGo").onclick = async () => {
+  if (!readSettings()) return;
+  if (mode === "upload") { resetUpload(); show("s-upload"); return; }
+  show("s-live"); await startLive();
+};
+$("bAgain").onclick = () => { show("s-setup"); refreshSaved(); };     // 방금 끝낸 운동의 다음 목표를 입력칸에 다시 채운다
+
+/* ------------------------------------------------------------ 결과 리포트 */
+function chartSvg(reps) {
+  if (reps.length < 2) return "";
+  const vals = reps.map(r => r.min_knee);
+  const ymin = Math.floor(Math.min(...vals, ...reps.map(r => r.d - DEEP)) - 4), ymax = Math.ceil(Math.max(...vals, ...reps.map(r => r.d)) + 8);
+  const W = 320, H = 150, L = 34, R = 10, T = 10, B = 22;
+  const x = i => L + (W - L - R) * (reps.length === 1 ? .5 : i / (reps.length - 1));
+  const y = v => T + (H - T - B) * (ymax - v) / (ymax - ymin);   // 위쪽이 큰 각도(게이지와 같은 방향)
+  const step = (W - L - R) / (reps.length - 1);
+  const yb = H - B;                                                      // 차트 바닥
+  const bands = reps.map((r, i) => { const x0 = (x(i) - step / 2).toFixed(1), w = step.toFixed(1);
+    return `<rect x="${x0}" y="${y(r.d).toFixed(1)}" width="${w}" height="${Math.max(1, yb - y(r.d)).toFixed(1)}" fill="#22c55e33"/>` +
+           `<rect x="${x0}" y="${y(r.d - DEEP).toFixed(1)}" width="${w}" height="${Math.max(1, yb - y(r.d - DEEP)).toFixed(1)}" fill="#f59e0b33"/>`; }).join("");
+  const same = reps.every(r => r.d === reps[0].d);
+  const labels = same ? `<text x="4" y="${(y(reps[0].d) + 4).toFixed(1)}" fill="#86efac" font-size="10">${reps[0].d}°</text><text x="4" y="${(y(reps[0].d - DEEP) + 4).toFixed(1)}" fill="#fbbf24" font-size="10">${reps[0].d - DEEP}°</text>` : "";
+  const pts = reps.map((r, i) => `${x(i).toFixed(1)},${y(r.min_knee).toFixed(1)}`).join(" ");
+  const dots = reps.map((r, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(r.min_knee).toFixed(1)}" r="4" fill="${r.min_knee < r.d - DEEP ? "#f59e0b" : r.min_knee <= r.d ? "#22c55e" : "#ef4444"}"/>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="반복별 최저 무릎 각도">${bands}${labels}
+    <polyline points="${pts}" fill="none" stroke="#60a5fa" stroke-width="2"/>${dots}
+    <text x="${L}" y="${H - 6}" fill="#8ea0bf" font-size="10">1회</text><text x="${W - R}" y="${H - 6}" fill="#8ea0bf" font-size="10" text-anchor="end">${reps.length}회</text></svg>`;
+}
+const DEC = { progress: "더 깊게", maintain: "유지", regress: "더 얕게", excluded: "반영 안 함", stop: "중단 권장" };
+function nextTargetCard(P, forUpload, saved) {
+  if (!P) return "";
+  const stop = P.decision === "stop", r = P.next_angle_range_deg || [];
+  const rows = (P.sets || []).map(x => `<li>세트 ${esc(x.set)} → ${esc(DEC[x.decision] || x.decision)} (${Math.round(depthOf(x.next_angle_range_deg))}° 이하)</li>`).join("");
+  return `<div class="card"><h2>🎯 ${forUpload ? "이 영상 기준 " : ""}다음 세트 목표</h2><div class="nextbox">` +
+    (stop ? `<b style="color:#fca5a5">운동 중단 권장</b>` : `<small>무릎 각도</small><b>${Math.round(depthOf(r))}° 이하</b>`) +
+    `</div><p style="margin:0">${esc(P.message)}</p>` + (rows.length > 1 ? `<details style="margin-top:8px"><summary>세트별 조정 내역</summary><ul>${rows}</ul></details>` : "") +
+    `<p class="note">개인화 엔진이 이번 세트의 달성률·안정성·통증 입력으로 계산한 값이에요. 의학적으로 검증된 안전 범위가 아닙니다.${saved ? " 이 목표는 저장되어 다음 운동에 이어집니다." : (forUpload ? "" : " 로그인하지 않아 이 목표는 오늘 운동에만 적용되고 저장되지 않습니다.")}</p></div>`;
+}
+function renderFeedback(fb) {
+  const list = a => (a || []).map(x => `<li>${esc(x)}</li>`).join("");
+  const cues = (fb.corrections || []).map(c => `<div class="cue"><b>${esc(c.issue)}</b><br>${esc(c.cue)}<small>근거: ${esc(c.evidence)}</small></div>`).join("");
+  const alt = fb.alternative_exercise;
+  return `<div class="card coach"><h2>🤖 AI 코칭</h2><p style="margin:0 0 8px;font-weight:700;line-height:1.5">${esc(fb.summary)}</p>` +
+    (fb.stopped_by_rule === "pain" ? `<div class="err" style="margin:8px 0">통증 입력 때문에 오늘 운동을 멈추도록 안내합니다.</div>` : "") +
+    (fb.good_points?.length ? `<b>잘한 점</b><ul>${list(fb.good_points)}</ul>` : "") +
+    (cues ? `<b>교정 포인트</b>${cues}` : "") +
+    (fb.next_session ? `<p><b>다음 세션</b><br>${esc(fb.next_session)}</p>` : "") +
+    (alt ? `<p><b>대체 운동</b><br>${esc(typeof alt === "string" ? alt : JSON.stringify(alt))}</p>` : "") +
+    `<p style="margin:8px 0 0"><b>${esc(fb.encouragement)}</b></p></div>`;
+}
+function showReport(data, meta = {}) {
+  const sum = data.summary || {}, sets = Array.isArray(sum.set_summary) ? sum.set_summary : [];
+  const st = lastSettings || { lo: 100, hi: 110 };
+  const rng = sum.target?.angle_range_deg || [st.lo, st.hi];
+  const total = sets.reduce((a, s) => a + (s.reps || 0), 0), good = sets.reduce((a, s) => a + (s.reach_reps ?? 0), 0), deep = sets.reduce((a, s) => a + (s.deep_reps || 0), 0);
+  const mins = sets.map(s => s.knee_angle?.min).filter(isNum), stab = sets.map(s => s.stability_score).filter(isNum);
+  const reps = sets.flatMap(s => { const t = s.target_angle_range_deg || rng; return (s.reps_detail || []).filter(r => isNum(r.min_knee)).map(r => ({ min_knee: r.min_knee, d: depthOf(t) })); });
+  const P = meta.personalization || data.personalization;
+  const tile = (lab, val, unit = "") => `<div class="stat"><small>${lab}</small><b>${val}<em>${unit}</em></b></div>`;
+  const ex = exercises.find(e => e.id === (sum.exercise || st.exercise));
+  $("repSub").textContent = `${ex ? ex.name : (sum.exercise || "")} · ` + (sets.length > 1 && sets.some(s => s.target_angle_range_deg) ? `${sets.length}세트` : `목표 ${depthOf(rng)}° 이하`) + (meta.frames ? ` · ${meta.frames}프레임` : "");
+  const savedNote = (meta.saved ?? data.saved) ? `<p class="note" style="color:#86efac;margin:0 0 4px">✔ 내 기록에 저장됐어요</p>` : (me ? "" : `<p class="note" style="margin:0 0 4px">로그인하면 이 운동이 기록에 저장돼요.</p>`);
+  $("report").innerHTML = savedNote +
+    `<div class="tiles">${tile("총 반복", total, "회")}${tile("목표 깊이 달성", total ? `${good}/${total}` : "-", total ? ` (${Math.round(100 * good / total)}%)` : "")}` +
+    `${tile("가장 깊은 무릎 각도", mins.length ? Math.round(Math.min(...mins)) : "-", "°")}${tile("동작 안정성", stab.length ? Math.round(stab.reduce((a, b) => a + b, 0) / stab.length) : "-", stab.length ? "점" : "")}</div>` +
+    (reps.length > 1 ? `<div class="card"><h2>반복별 최저 무릎 각도</h2>${chartSvg(reps)}<p class="note">초록 띠(목표 깊이 이하)에 점이 들어오면 달성이에요. 주황 띠는 목표보다 ${DEEP}° 넘게 깊은 구간으로, 경고만 표시하고 달성으로 셉니다.</p></div>` : "") +
+    (deep ? `<div class="err" style="margin:8px 0">⚠ 목표보다 ${DEEP}° 넘게 깊게 앉은 횟수: ${deep}회. 무릎에 부담이 갈 수 있으니 깊이를 조절해 보세요.</div>` : "") +
+    nextTargetCard(P, meta.liveReps == null, meta.saved ?? data.saved) +
+    (meta.pain ? `<div class="card"><h2>입력한 통증/불편</h2><p style="margin:0">${esc(meta.pain.area)} · ${meta.pain.level_0_10}/10 (${meta.painCount}회 입력, 가장 강한 값을 코칭에 전달)</p></div>` : "") +
+    renderFeedback(data.feedback || {}) +
+    (meta.liveReps != null ? `<p class="note">촬영 화면의 횟수 표시(${meta.liveReps}회)는 브라우저 계산이고, 위 숫자는 서버(step5) 분석 결과입니다.</p>` : "") +
+    `<details class="card"><summary>세션 요약 JSON (step5)</summary><pre>${esc(JSON.stringify(sum, null, 2))}</pre></details>`;
+  $("bCsv").hidden = !meta.canCsv;
+  show("s-report");
+}
+
+/* ------------------------------------------------------------ 영상 업로드 */
+let file = null;
+function resetUpload() {
+  file = null; $("chosen").hidden = true; $("pv").hidden = true; $("pv").removeAttribute("src");
+  $("bAnalyze").disabled = true; $("bAnalyze").textContent = "분석하기"; $("upErr").hidden = true;
+  for (const id of ["cam", "up", "csvf"]) $(id).value = "";
+}
 function choose(f, src) {
   if (!f) return;
-  file = f; source = src;
+  file = f;
   const isCsv = f.name.toLowerCase().endsWith(".csv");
   $("chosen").hidden = false;
   $("chosen").textContent = (src === "camera" ? "촬영: " : "선택: ") + f.name + " (" + (f.size / 1048576).toFixed(1) + "MB)";
   if (isCsv) { $("pv").hidden = true; $("pv").removeAttribute("src"); }
   else { $("pv").src = URL.createObjectURL(f); $("pv").hidden = false; }
-  $("btn").disabled = false;
-  $("out").innerHTML = "";
+  $("bAnalyze").disabled = false; $("upErr").hidden = true;
 }
 $("cam").onchange = e => choose(e.target.files[0], "camera");
 $("up").onchange = e => choose(e.target.files[0], "upload");
 $("csvf").onchange = e => choose(e.target.files[0], "csv");
-$("btn").disabled = true;
+$("bBackU").onclick = () => show("s-setup");
 
-$("f").onsubmit = async (e) => {
-  e.preventDefault();
-  if (!file) { $("out").innerHTML = `<p class="err">먼저 영상을 촬영하거나 선택하세요.</p>`; return; }
-  const isCsv = file.name.toLowerCase().endsWith(".csv");
+$("bAnalyze").onclick = async () => {
+  if (!file || !lastSettings) return;
+  const s = lastSettings, isCsv = file.name.toLowerCase().endsWith(".csv");
   const fd = new FormData();
   fd.append(isCsv ? "csv" : "video", file);
-  fd.append("target_low", $("lo").value);
-  fd.append("target_high", $("hi").value);
-  fd.append("reps_per_set", $("rps").value || 0);
-  fd.append("provider", $("provider").value);
-
-  $("btn").disabled = true;
-  $("out").innerHTML = `<p>분석 중… ${isCsv ? "" : "(영상 길이에 따라 시간이 걸려요)"}</p>`;
+  fd.append("target_low", s.lo); fd.append("target_high", s.hi); fd.append("reps_per_set", s.rps);
+  fd.append("provider", s.provider); fd.append("exercise", s.exercise); fd.append("use_saved", s.useSaved);
+  $("bAnalyze").disabled = true; $("bAnalyze").textContent = isCsv ? "분석 중…" : "분석 중… (영상 길이에 따라 시간이 걸려요)"; $("upErr").hidden = true;
   try {
-    const res = await fetch(isCsv ? "/api/analyze-csv" : "/api/analyze-video", { method: "POST", body: fd, headers: $("key").value ? { "X-API-Key": $("key").value } : {} });
-    const data = await res.json();
-    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail || res.statusText));
-    render(data);
-  } catch (err) {
-    $("out").innerHTML = `<p class="err">오류: ${esc(err.message)}</p>`;
+    const res = await fetch(isCsv ? "/api/analyze-csv" : "/api/analyze-video", { method: "POST", body: fd, headers: authHeaders() });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail || res.statusText)), { status: res.status });
+    showReport(data, {});
+  } catch (e) {
+    $("upErr").hidden = false;
+    $("upErr").textContent = "오류: " + e.message + (e.status === 401 ? "  → 처음 화면의 '코칭 설정'에 접근 키를 입력하세요." : "");
   } finally {
-    $("btn").disabled = !file;
+    $("bAnalyze").disabled = !file; $("bAnalyze").textContent = "분석하기";
   }
 };
 
-function render({ summary, feedback: fb }) {
-  const list = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join("");
-  const cues = (fb.corrections || []).map(c =>
-    `<div class="cue"><b>${esc(c.issue)}</b><br>${esc(c.cue)}<div class="evidence">근거: ${esc(c.evidence)}</div></div>`
-  ).join("");
-  $("out").innerHTML = `
-    <div class="card">
-      <h2>${esc(fb.summary)}</h2>
-      ${fb.good_points?.length ? `<h3>잘한 점</h3><ul>${list(fb.good_points)}</ul>` : ""}
-      ${cues ? `<h3>교정 포인트</h3>${cues}` : ""}
-      ${fb.next_session ? `<h3>다음 세션</h3><p>${esc(fb.next_session)}</p>` : ""}
-      ${fb.alternative_exercise ? `<h3>대체 운동</h3><p>${esc(typeof fb.alternative_exercise === "string" ? fb.alternative_exercise : JSON.stringify(fb.alternative_exercise))}</p>` : ""}
-      <p><b>${esc(fb.encouragement)}</b></p>
-    </div>
-    <details class="card"><summary>세션 요약 JSON (step5)</summary><pre>${esc(JSON.stringify(summary, null, 2))}</pre></details>`;
+/* ------------------------------------------------------------ 실시간 촬영 */
+const v = $("v"), cv = $("c"), ctx = cv.getContext("2d");
+let mp, landmarker, stream, facing = "environment", running = false, configured = false;
+let phase = "idle";                 // idle | ready | countdown | rec
+let rows = [], rc = null, t0 = 0, frameNo = 0, lastFps = [], lastSeen = 0, lastDeviceId = null;
+let okN = 0, noN = 0, verdictTimer = null, flipping = false;
+let pain = null, painCount = 0, painArea = "무릎";
+// 세션(한 번의 운동) 상태: 개인화 state 는 서버가 저장하지 않으므로 여기서 들고 있다가 세트마다 같이 보낸다
+let cur = { lo: 0, hi: 0, d: 0 }, setNo = 1, pState = null, setSums = [], setPers = [], nextRange = null;
+let sessionPain = null, liveRepsTotal = 0, framesTotal = 0, retryFn = null;
+
+function say(t) { $("msg").textContent = t || ""; }
+function setGauge() {
+  const { d } = cur, span = 120, top = 100 * (180 - d) / span, h = Math.max(0, 100 - top);      // 게이지 맨 아래(60°)까지 = '목표 깊이 이하' 전체
+  const wTop = 100 * (180 - (d - DEEP)) / span, wh = Math.max(0, 100 - wTop);                // 그 안에서 목표보다 30° 넘게 깊은 구간(경고)
+  $("gBand").style.top = top + "%"; $("gBand").style.height = h + "%";
+  $("gWarn").style.height = wh + "%"; $("gWarn").style.display = wh > 0 ? "block" : "none";
+  $("gtarget").style.top = `calc(12% + (100% - 24%) * ${top / 100} - 8px)`;
+  $("gtarget").textContent = `목표 ${d}° 이하`;
 }
+function setNeedle(k) {
+  if (!isNum(k)) { $("gNeedle").style.display = "none"; return; }
+  const p = Math.min(100, Math.max(0, 100 * (180 - k) / 120));
+  const n = $("gNeedle"); n.style.display = "block"; n.style.top = `calc(${p}% - 3px)`;
+  n.classList.toggle("in", k <= cur.d && k >= cur.d - DEEP); n.classList.toggle("deep", k < cur.d - DEEP);
+}
+function flashVerdict(ok, text, warn = false) {
+  const el = $("verdict"); el.className = (ok ? "ok" : "no") + (warn ? " warn" : ""); el.style.display = "flex";
+  $("vox").textContent = ok ? "O" : "X"; $("vtxt").textContent = text;
+  clearTimeout(verdictTimer); verdictTimer = setTimeout(() => { el.style.display = "none"; }, 1800);
+}
+function judgeRep(minKnee) {
+  const { d } = cur, m = Math.round(minKnee);
+  if (minKnee <= d) {                                           // 목표 깊이 이하 = 달성 (더 깊어도 O). 30° 넘게 깊으면 O 에 경고만 덧붙인다
+    okN++;
+    flashVerdict(true, minKnee < d - DEEP ? `${rc.count}회 달성 ${m}° · ⚠ 너무 깊어요` : `${rc.count}회 목표 달성 ${m}°`, minKnee < d - DEEP);
+  } else { noN++; flashVerdict(false, `${rc.count}회 조금 더 깊이 ${m}°`); }
+}
+
+async function loadModel() {
+  mp ??= await import(CDN + "/vision_bundle.mjs");
+  const fileset = await mp.FilesetResolver.forVisionTasks(CDN + "/wasm");
+  let lastErr;
+  for (const path of MODELS) for (const delegate of ["GPU", "CPU"]) {
+    try {
+      return await mp.PoseLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: path, delegate }, runningMode: "VIDEO", numPoses: 1,
+        minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+
+async function openCamera(forceNext = false) {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  const base = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+  const gum = c => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...base, ...c } });
+  let s, lastErr;
+  for (const fm of [{ exact: facing }, { ideal: facing }]) {         // 'exact' 를 먼저, 안 되면 'ideal'
+    try { s = await gum({ facingMode: fm }); break; }
+    catch (e) { lastErr = e; if (["NotAllowedError", "SecurityError", "NotReadableError"].includes(e.name)) break; }
+  }
+  if (!s) throw lastErr;
+  let id = s.getVideoTracks()[0]?.getSettings?.().deviceId;
+  if (forceNext && id && id === lastDeviceId) {                        // facingMode 를 무시하는 폰: deviceId 로 다음 카메라
+    try {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+      if (devs.length > 1) {
+        s.getTracks().forEach(t => t.stop());
+        const i = devs.findIndex(d => d.deviceId === id), next = devs[(i + 1) % devs.length];
+        s = await gum({ deviceId: { exact: next.deviceId } });
+        id = s.getVideoTracks()[0]?.getSettings?.().deviceId;
+      }
+    } catch (e) { lastErr = e; }
+  }
+  stream = s; lastDeviceId = id;
+  v.srcObject = stream; await v.play();
+  cv.width = v.videoWidth; cv.height = v.videoHeight;
+  const tr = stream.getVideoTracks()[0], st = tr?.getSettings?.() || {}, label = tr?.label || "";
+  const front = st.facingMode ? st.facingMode === "user"
+              : /front|user|face|전면/i.test(label) ? true
+              : /back|rear|environment|후면/i.test(label) ? false : facing === "user";
+  facing = front ? "user" : "environment";
+  v.classList.toggle("mirror", front); cv.classList.toggle("mirror", front);
+  $("bFlip").textContent = front ? "전면 ⟲" : "후면 ⟲";
+  $("camlabel").textContent = `카메라: ${front ? "전면" : "후면"} · ${label || "이름 없음"} · ${v.videoWidth}x${v.videoHeight}`;
+  try { await navigator.wakeLock?.request("screen"); } catch {}
+  return front;
+}
+
+function onFrame(now) {
+  if (!running) return;
+  schedule();
+  if (v.readyState < 2 || v.currentTime === lastSeen) return;
+  lastSeen = v.currentTime;
+  const res = landmarker.detectForVideo(v, now);
+  const W = v.videoWidth, H = v.videoHeight;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const vals = { side: "", knee: NaN, hip: NaN, trunk: NaN, ankle: NaN, vis_shoulder: NaN, vis_hip: NaN, vis_knee: NaN, vis_ankle: NaN };
+  const lms = res.landmarks && res.landmarks[0];
+  if (lms) {
+    const du = new mp.DrawingUtils(ctx);
+    du.drawConnectors(lms, mp.PoseLandmarker.POSE_CONNECTIONS, { color: "#22d3ee", lineWidth: 3 });
+    du.drawLandmarks(lms, { color: "#f472b6", radius: 3 });
+    const vis = lms.map(l => l.visibility ?? 0);
+    const side = core.pickSide(vis), S = core.LANDMARKS[side], P = {}, V = {};
+    for (const [k, idx] of Object.entries(S)) { P[k] = [lms[idx].x * W, lms[idx].y * H]; V[k] = vis[idx]; }
+    const a = core.computeAngles(P, V);
+    Object.assign(vals, { side, knee: a.knee, hip: a.hip, trunk: a.trunk, ankle: a.ankle });
+    for (const k of ["shoulder", "hip", "knee", "ankle"]) vals["vis_" + k] = Math.round(V[k] * 1000) / 1000;
+    if (isNum(a.knee)) {
+      ctx.fillStyle = "#4ade80"; ctx.font = `bold ${Math.round(W / 22)}px sans-serif`;
+      ctx.save();
+      if (cv.classList.contains("mirror")) { ctx.translate(P.knee[0] + 12, P.knee[1]); ctx.scale(-1, 1); ctx.fillText(`${a.knee.toFixed(0)}°`, 0, 0); }
+      else ctx.fillText(`${a.knee.toFixed(0)}°`, P.knee[0] + 12, P.knee[1]);
+      ctx.restore();
+    }
+  }
+  $("chipAngle").textContent = isNum(vals.knee) ? `무릎 ${vals.knee.toFixed(0)}°` : "무릎 -";
+  setNeedle(vals.knee);
+
+  lastFps.push(now); if (lastFps.length > 30) lastFps.shift();
+  const fps = lastFps.length > 1 ? (lastFps.length - 1) * 1000 / (now - lastFps[0]) : 0;
+
+  if (phase !== "rec") {
+    $("chipInfo").textContent = `세트 ${setNo} · ${fps.toFixed(0)}fps`;
+    say(lms ? (isNum(vals.knee) ? "" : "무릎·발목이 안 보입니다. 전신이 보이게 옆에서 세워 두세요") : "사람이 보이지 않습니다");
+  } else if (phase === "rec") {
+    const t = (now - t0) / 1000;
+    rows.push({ frame: frameNo++, time_s: Math.round(t * 1000) / 1000, ...vals });
+    const done = rc.update(vals.knee);
+    if (done) { navigator.vibrate?.(60); judgeRep(done.min_knee); }
+    $("chipInfo").textContent = `● 세트 ${setNo} · ${t.toFixed(0)}s · ${rc.count}회 · O ${okN} X ${noN}`;
+    say(fps && fps < 15 ? "fps 가 낮습니다. 다른 앱을 닫아 보세요" : (isNum(vals.knee) ? "" : "무릎·발목이 안 보입니다"));
+  }
+}
+function schedule() { v.requestVideoFrameCallback ? v.requestVideoFrameCallback(n => onFrame(n)) : requestAnimationFrame(onFrame); }
+
+function stopCamera() {
+  running = false; phase = "idle";
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; v.srcObject = null;
+}
+function setLiveButtons(ready) { $("bRec").disabled = !ready; $("bFlip").disabled = !ready; $("bPain").disabled = !ready; }
+
+async function startLive() {
+  setLiveButtons(false); $("bStop").disabled = true; $("out").hidden = true; $("bRetry").hidden = true; $("camerr").hidden = true;
+  $("verdict").style.display = "none"; $("chipInfo").textContent = "준비 중"; $("chipAngle").textContent = "무릎 -";
+  pain = null; painCount = 0; rows = []; okN = noN = 0;
+  cur = { lo: lastSettings.lo, hi: lastSettings.hi, d: lastSettings.d }; setNo = 1; pState = null; setSums = []; setPers = []; nextRange = null;
+  sessionPain = null; liveRepsTotal = 0; framesTotal = 0; dbSession = null;
+  $("rest").hidden = true; $("bRec").hidden = false; $("bStop").hidden = false;
+  setGauge(); setNeedle(NaN); $("loading").style.display = "flex";
+  try {
+    if (!configured) {                                // 기준값은 서버(pose_utils.py)에서 받는다 (JS 에 따로 적지 않음)
+      const cr = await fetch("/api/pose-config");
+      if (!cr.ok) throw new Error("서버에서 기준값을 받지 못했습니다 (" + cr.status + "). 서버를 최신 버전으로 다시 시작하세요.");
+      core.configure(await cr.json()); configured = true;
+    }
+    landmarker ??= await loadModel();
+    await openCamera();
+    phase = "ready"; running = true; lastSeen = 0; schedule(); setLiveButtons(true);
+  } catch (e) {
+    const hints = {
+      NotAllowedError: "카메라 권한이 차단되었습니다. 주소창 왼쪽 아이콘 > 권한 > 카메라 '허용' 후 새로고침하세요. 카카오톡·인스타 등 앱 안에서 열었다면 Chrome/Safari 로 직접 여세요.",
+      SecurityError: "카메라 권한이 차단되었습니다. 주소창 왼쪽 아이콘 > 권한 > 카메라 '허용' 후 새로고침하세요.",
+      NotFoundError: "카메라를 찾지 못했습니다.",
+      NotReadableError: "카메라를 다른 앱이 쓰고 있습니다. 다른 앱을 닫고 다시 시도하세요.",
+      OverconstrainedError: "요청한 카메라 설정을 지원하지 않습니다."
+    };
+    const box = $("camerr"); box.hidden = false;
+    box.innerHTML = esc((hints[e.name] || "오류: " + (e.message || e)) + (e.name ? ` (${e.name})` : "")) +
+      `<br><button class="btn s" id="bAgainCam" style="margin-top:8px">다시 시도</button>`;
+    $("bAgainCam").onclick = startLive;
+  } finally { $("loading").style.display = "none"; }
+}
+$("bBackL").onclick = () => { stopCamera(); show("s-setup"); if (dbSession) refreshSaved(); };   // 세트를 저장했다면 갱신된 목표를 반영
+
+$("bFlip").onclick = async () => {
+  if (flipping) return;                                // 연타하면 두 번 바뀌어 제자리로 돌아오므로 막는다
+  flipping = true; $("bFlip").disabled = true;
+  const prev = facing; facing = facing === "user" ? "environment" : "user"; say("카메라 전환 중...");
+  try { const front = await openCamera(true); say(front ? "전면 카메라" : "후면 카메라"); setTimeout(() => say(""), 1500); }
+  catch (e) { facing = prev; say("카메라를 전환하지 못했습니다 (" + (e.name || e.message) + ")"); try { await openCamera(); } catch {} }
+  flipping = false; if (phase === "ready") $("bFlip").disabled = false;
+};
+
+function startCountdown() {
+  phase = "countdown"; $("bRec").disabled = true; $("bFlip").disabled = true; $("out").hidden = true; $("bRetry").hidden = true;
+  let n = 5; const el = $("count"); el.style.display = "flex"; el.textContent = n;
+  const timer = setInterval(() => {
+    n--; if (n > 0) { el.textContent = n; return; }
+    clearInterval(timer); el.style.display = "none";
+    rows = []; frameNo = 0; okN = noN = 0;
+    rc = new core.RepCounter(); t0 = performance.now(); phase = "rec";
+    $("bStop").disabled = false; navigator.vibrate?.(100);
+  }, 1000);
+}
+$("bRec").onclick = startCountdown;
+
+/* 통증/불편 입력 -> context.pain_report 로 코칭에 전달 */
+$("bPain").onclick = () => { $("pain").style.display = "flex"; };
+$("painCancel").onclick = () => { $("pain").style.display = "none"; };
+$("painLvl").oninput = () => { $("painVal").textContent = $("painLvl").value; };
+$("painArea").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  for (const x of $("painArea").children) x.setAttribute("aria-pressed", x === b);
+  painArea = b.textContent;
+};
+$("painSave").onclick = () => {
+  const lvl = +$("painLvl").value; painCount++;
+  if (!pain || lvl >= pain.level_0_10) pain = { reported: true, area: painArea, level_0_10: lvl };
+  $("pain").style.display = "none"; say(`통증 기록: ${painArea} ${lvl}/10`); setTimeout(() => say(""), 2000);
+};
+
+const cleanRows = () => rows.map(r => Object.fromEntries(Object.entries(r).map(([k, x]) => [k, typeof x === "number" && Number.isNaN(x) ? null : x])));
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail || r.status)), { status: r.status });
+  return j;
+}
+function showErr(e, retry, hint) {
+  const out = $("out"); out.hidden = false;
+  if (e.status === 401 && /로그인/.test(e.message)) {          // 로그인 토큰 만료: 로그아웃 처리하고, 다시 분석하면 로그인 없이 진행
+    setToken(""); me = null; savedState = null; dbSession = null; renderAcct();
+    out.innerHTML = esc("오류: " + e.message) + `<p class="note">로그아웃되었어요. '다시 분석'을 누르면 로그인 없이 분석합니다 (이 운동은 기록에 저장되지 않아요).</p>`;
+    retryFn = retry; $("bRetry").hidden = false; return;
+  }
+  out.innerHTML = esc("오류: " + e.message) + (e.status === 401
+    ? `<p class="note">접근 키를 입력하고 '다시 분석'을 누르세요. (촬영 기록은 그대로 남아 있습니다)</p><input type="password" id="keyL" autocomplete="off" placeholder="접근 키">`
+    : `<p class="note">${hint}</p>`);
+  retryFn = retry; $("bRetry").hidden = false;
+}
+
+/* 세트 1개 분석 -> 다음 세트 목표 (LLM 은 부르지 않음) */
+async function analyzeSet() {
+  const out = $("out"); out.hidden = false; $("bRetry").hidden = true; out.textContent = "세트 분석 중...";
+  try {
+    const j = await post("/api/analyze-set", { rows: cleanRows(), exercise: lastSettings.exercise, target_low: cur.lo, target_high: cur.hi,
+                                              state: pState, pain_0_10: pain ? pain.level_0_10 : null,
+                                              use_saved: lastSettings.useSaved, session_id: dbSession });
+    const { state, ...dec } = j.personalization;
+    pState = state; if (j.session_id != null) dbSession = j.session_id; setSums.push(j.summary); setPers.push(dec);
+    liveRepsTotal += rc?.count || 0; framesTotal += j.frames || 0;
+    if (pain && (!sessionPain || pain.level_0_10 >= sessionPain.level_0_10)) sessionPain = pain;
+    pain = null; out.hidden = true;
+    showRest(j.summary, dec);
+    return true;
+  } catch (e) {
+    showErr(e, analyzeSet, "이 세트는 기록되지 않았어요. 다시 분석하거나, '녹화 시작'으로 세트를 다시 하세요.");
+    return false;
+  }
+}
+function showRest(summary, dec) {
+  const e = (summary.set_summary || [])[0] || {};
+  nextRange = dec.decision === "stop" ? null : dec.next_angle_range_deg.map(Math.round);
+  const mn = e.knee_angle?.min;
+  $("rest").innerHTML = `<h2>세트 ${setNo} 완료</h2>
+    <p style="margin:0 0 6px">${e.reps ?? 0}회 · 목표(${cur.d}° 이하) 달성 ${e.reach_reps ?? 0}/${e.reps ?? 0}` + (isNum(mn) ? ` · 가장 깊은 각도 ${Math.round(mn)}°` : "") + `</p>
+    <div class="nextbox">` + (nextRange ? `<small>다음 세트 목표</small><b>${depthOf(nextRange)}° 이하</b>` : `<b style="color:#fca5a5">운동 중단 권장</b>`) + `</div>
+    <p style="margin:0">${esc(dec.message)}</p>` +
+    (e.deep_reps ? `<div class="err" style="margin:8px 0 0">⚠ 목표보다 ${DEEP}° 넘게 깊게 앉은 횟수 ${e.deep_reps}회 — 무릎에 부담이 갈 수 있어요.</div>` : "") +
+    (nextRange ? `<button class="btn g" id="bNext">다음 세트 시작 (5초 뒤)</button>` : "") + `<button class="btn" id="bFinish">운동 끝내고 리포트 보기</button>`;
+  $("rest").hidden = false; $("bRec").hidden = true; $("bStop").hidden = true;
+  $("rest").scrollIntoView({ behavior: "smooth", block: "start" });
+  phase = "ready"; setLiveButtons(true);
+  if ($("bNext")) $("bNext").onclick = () => {
+    cur = { lo: nextRange[0], hi: nextRange[1], d: depthOf(nextRange) }; setNo++; setGauge();
+    $("rest").hidden = true; $("bRec").hidden = false; $("bStop").hidden = false; $("bStop").disabled = true;
+    startCountdown();
+  };
+  $("bFinish").onclick = finishSession;
+}
+
+/* 세션 종료 -> 세트 요약을 합쳐 코칭 */
+async function finishSession() {
+  const out = $("out"); out.hidden = false; $("bRetry").hidden = true; out.textContent = "리포트 만드는 중...";
+  $("bFinish") && ($("bFinish").disabled = true);
+  try {
+    const j = await post("/api/finish-session", { summaries: setSums, personalization: setPers, exercise: lastSettings.exercise,
+                                                  provider: lastSettings.provider, context: sessionPain ? { pain_report: sessionPain } : {}, session_id: dbSession });
+    out.hidden = true;
+    const last = setPers[setPers.length - 1];
+    showReport(j, { frames: framesTotal, liveReps: liveRepsTotal, pain: sessionPain, painCount, canCsv: rows.length > 0, saved: j.saved,
+                    personalization: Object.assign({}, last, { sets: setPers }) });
+    stopCamera();
+  } catch (e) {
+    $("bFinish") && ($("bFinish").disabled = false);
+    showErr(e, finishSession, "세트 기록은 남아 있으니 '다시 분석'을 눌러 보세요.");
+  }
+}
+
+$("bStop").onclick = async () => {
+  phase = "ready"; $("bStop").disabled = true; say("");
+  if (rows.length < 10) { $("out").hidden = false; $("out").textContent = "기록된 프레임이 너무 적습니다. 다시 녹화하세요."; setLiveButtons(true); return; }
+  if (!(await analyzeSet())) setLiveButtons(true);
+};
+$("bRetry").onclick = async () => {
+  const kl = $("keyL"); if (kl && kl.value) { $("key").value = kl.value; try { sessionStorage.setItem("fitcue_key", kl.value); } catch {} }
+  $("bRetry").disabled = true; await retryFn?.(); $("bRetry").disabled = false;
+};
+
+$("bCsv").onclick = () => {
+  const cols = ["frame","time_s","side","knee","hip","trunk","ankle","vis_shoulder","vis_hip","vis_knee","vis_ankle"];
+  const f = x => x == null || (typeof x === "number" && Number.isNaN(x)) ? "" : (typeof x === "number" ? +x.toFixed(3) : x);
+  const csv = [cols.join(","), ...rows.map(r => cols.map(c => f(r[c])).join(","))].join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = "angles_live.csv"; a.click();
+};
+
+if (new URLSearchParams(location.search).get("mode") === "live" && !secure) $("liveWarn").hidden = false;
+
+/* ------------------------------------------------------------ 계정·기록 */
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: authHeaders(body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail || r.status)), { status: r.status });
+  return j;
+}
+const fmtDate = iso => new Date(iso).toLocaleDateString("ko-KR");
+const fmtDT = iso => new Date(iso).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+function renderAcct() {
+  $("acctOut").hidden = !!me; $("acctIn").hidden = !me; $("uShow").textContent = me ? me.name : "";
+}
+function tokenExpired(e) {
+  if (e.status === 401 && /로그인/.test(e.message)) { setToken(""); me = null; savedState = null; renderAcct(); return true; }
+  return false;
+}
+async function refreshSaved() {
+  savedState = null; $("savedInfo").textContent = "";
+  if (!me) return;
+  try {
+    const j = await api("GET", "/api/me/state?exercise=" + encodeURIComponent($("exercise").value));
+    if (j.saved) {
+      savedState = { lo: j.next_angle_range_deg[0], hi: j.next_angle_range_deg[1], d: Math.round(depthOf(j.next_angle_range_deg)) };
+      $("depth").value = savedState.d;
+      $("savedInfo").textContent = `지난 운동에서 이어서 목표 ${savedState.d}° 이하 (${fmtDate(j.updated_at)} 갱신). 숫자를 바꾸면 그 값으로 새로 시작해요.`;
+    } else $("savedInfo").textContent = "저장된 목표가 아직 없어요. 이번 운동부터 저장됩니다.";
+  } catch (e) { if (!tokenExpired(e)) $("savedInfo").textContent = "저장된 목표를 불러오지 못했어요: " + e.message; }
+}
+async function doAuth(path) {
+  $("acctErr").hidden = true;
+  try {
+    const j = await api("POST", "/api/auth/" + path, { name: $("uName").value, pin: $("uPin").value });
+    setToken(j.token); me = j.user; $("uPin").value = ""; renderAcct(); await refreshSaved();
+  } catch (e) { $("acctErr").hidden = false; $("acctErr").textContent = e.message; }
+}
+$("bLogin").onclick = () => doAuth("login");
+$("bSignup").onclick = () => doAuth("signup");
+$("bLogout").onclick = async () => {
+  try { await api("POST", "/api/auth/logout"); } catch {}
+  setToken(""); me = null; savedState = null; renderAcct(); applyExercise();
+};
+$("bResetState").onclick = async () => {
+  try { await api("DELETE", "/api/me/state?exercise=" + encodeURIComponent($("exercise").value)); } catch (e) { if (tokenExpired(e)) return; }
+  savedState = null; applyExercise(); $("savedInfo").textContent = "저장된 목표를 지웠어요. 입력한 목표로 새로 시작합니다.";
+};
+
+function romChart(pts) {
+  const rom = pts.map(p => 180 - p.min_knee), W = 320, H = 140, L = 30, R = 10, T = 12, B = 22;
+  const lo = Math.floor(Math.min(...rom) - 3), hi = Math.ceil(Math.max(...rom) + 3);
+  const x = i => L + (W - L - R) * i / (pts.length - 1), y = v => T + (H - T - B) * (hi - v) / (hi - lo);
+  const poly = rom.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const dots = rom.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5" fill="#60a5fa"/>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="가동범위 추이">
+    <text x="2" y="${(y(hi) + 4).toFixed(1)}" fill="#8ea0bf" font-size="10">${hi}°</text><text x="2" y="${y(lo).toFixed(1)}" fill="#8ea0bf" font-size="10">${lo}°</text>
+    <polyline points="${poly}" fill="none" stroke="#60a5fa" stroke-width="2"/>${dots}
+    <text x="${L}" y="${H - 6}" fill="#8ea0bf" font-size="10">${esc(fmtDate(pts[0].started_at))}</text>
+    <text x="${W - R}" y="${H - 6}" fill="#8ea0bf" font-size="10" text-anchor="end">${esc(fmtDate(pts[pts.length - 1].started_at))}</text></svg>`;
+}
+function renderHistory(list) {
+  $("histSub").textContent = `${me.name}님 · 기록 ${list.length}건`;
+  if (!list.length) {
+    $("histChart").innerHTML = "";
+    $("histList").innerHTML = `<div class="card"><p class="note" style="margin:0">아직 저장된 운동이 없어요. 로그인한 상태로 운동하면 여기에 쌓입니다.</p></div>`;
+    return;
+  }
+  const pts = list.filter(x => isNum(x.min_knee)).slice().reverse();                  // 오래된 것부터
+  $("histChart").innerHTML = pts.length > 1
+    ? `<div class="card"><h2>가동범위(ROM) 추이</h2>${romChart(pts)}<p class="note">ROM = 180° − 그날 가장 깊은 무릎 각도. 높을수록 깊이 앉았다는 뜻이고, 의학적으로 검증된 값은 아닙니다.</p></div>` : "";
+  $("histList").innerHTML = list.map(x => `<div class="card"><b>${esc(fmtDT(x.started_at))}</b> <small style="color:var(--mut)">${x.mode === "live" ? "실시간" : "영상"}${x.finished ? "" : " · 리포트 미완료"}</small><br>` +
+    `세트 ${x.sets} · ${x.reps}회 · 목표 달성 ${x.reach_reps ?? x.in_range_reps}/${x.reps}${x.reach_reps == null ? " (예전 기준)" : ""}` + (x.deep_reps ? ` · ⚠ 너무 깊음 ${x.deep_reps}회` : "") + (isNum(x.min_knee) ? ` · 최저 ${Math.round(x.min_knee)}°` : "") +
+    (x.pain ? ` · 통증 ${esc(x.pain.area)} ${esc(x.pain.level_0_10)}/10` : "") +
+    (x.next_angle_range_deg ? `<br><small style="color:#86efac">다음 목표 ${Math.round(depthOf(x.next_angle_range_deg))}° 이하</small>` : "") +
+    (x.coach_summary ? `<br><small style="color:var(--mut)">${esc(x.coach_summary)}</small>` : "") + `</div>`).join("");
+}
+$("bHist").onclick = async () => {
+  show("s-history"); $("histList").textContent = "불러오는 중…"; $("histChart").innerHTML = "";
+  try { renderHistory(await api("GET", "/api/me/history?limit=60")); }
+  catch (e) { tokenExpired(e); $("histList").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+};
+$("bHistBack").onclick = () => show("s-setup");
+let delArmed = false;
+$("bDelAcct").onclick = async () => {
+  if (!delArmed) {                                   // 두 번 눌러야 삭제
+    delArmed = true; $("bDelAcct").textContent = "정말 삭제합니다 — 한 번 더 누르세요";
+    setTimeout(() => { delArmed = false; $("bDelAcct").textContent = "계정과 기록 모두 삭제"; }, 5000); return;
+  }
+  try { await api("DELETE", "/api/me"); setToken(""); me = null; savedState = null; renderAcct(); applyExercise(); show("s-setup"); }
+  catch (e) { $("histList").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  delArmed = false; $("bDelAcct").textContent = "계정과 기록 모두 삭제";
+};
+
+if (token) {                                         // 저장된 로그인 확인
+  try { me = (await api("GET", "/api/me")).user; } catch (e) { tokenExpired(e); }
+}
+renderAcct(); await refreshSaved();
 </script>
-</body>
-</html>
+</body></html>

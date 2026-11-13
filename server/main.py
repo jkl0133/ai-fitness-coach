@@ -9,11 +9,12 @@
   uvicorn server.main:app --reload
   -> http://127.0.0.1:8000        웹 화면
   -> http://127.0.0.1:8000/docs   API 테스트 화면
-  -> /live                        실시간 촬영·분석 화면 (폰 카메라, HTTPS 필요)
+  -> 첫 화면(/) 에서 운동 종류와 입력 방식(실시간 촬영 / 영상 업로드)을 고른다 (실시간 촬영은 HTTPS 필요)
 
 환경변수 (모두 선택)
   FITCUE_API_KEY         설정하면 /api/* 호출에 헤더 X-API-Key 가 필요하다 (외부에 공개할 때 반드시 설정)
   FITCUE_MAX_UPLOAD_MB   영상 업로드 상한 (기본 300)
+  FITCUE_DB              기록 저장 SQLite 파일 위치 (기본 <저장소>/data/fitcue.db)
   FITCUE_LLM_PER_HOUR    같은 주소에서 mock 이 아닌 LLM(claude/openai)을 부를 수 있는 시간당 횟수 (기본 30)
 """
 import hmac
@@ -30,7 +31,7 @@ from typing import List, Optional
 
 import pandas as pd
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -42,8 +43,18 @@ sys.path.insert(0, str(ROOT / "LLM_coaching"))
 import pose_utils as pu                       # noqa: E402  (기준값의 유일한 출처)
 from step5_session_summary import summarize  # noqa: E402
 from coach import generate_feedback          # noqa: E402
+from server import db, personal              # noqa: E402  (db: 기록 저장, personal: 다음 세트 목표)
 
 PROVIDERS = {"mock", "claude", "openai"}
+# 운동 종류.  지금 각도 계산·반복 횟수·코칭 기준은 스쿼트(무릎 각도)만 만들어져 있다.
+# 다른 운동은 목록에 보이되 enabled=False 로 막아 둔다 (각도 정의·기준값·코칭 규칙이 생기면 켠다).
+EXERCISES = [
+    {"id": "squat", "name": "스쿼트", "enabled": True, "joint": "knee", "view": "측면",
+     "target_depth": 110, "target_low": 105, "target_high": 115, "tip": "어깨~발목이 모두 보이게 옆에서 촬영하세요."},
+    {"id": "lunge", "name": "런지", "enabled": False},
+    {"id": "deadlift", "name": "데드리프트", "enabled": False},
+    {"id": "pushup", "name": "푸시업", "enabled": False},
+]
 VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".avi", ".mkv", ".webm", ".3gp"}
 MAX_UPLOAD = int(float(os.environ.get("FITCUE_MAX_UPLOAD_MB", "300")) * 1024 * 1024)
 MAX_CSV = 20 * 1024 * 1024
@@ -95,6 +106,40 @@ def parse_context(text: Optional[str]) -> dict:
     return ctx
 
 
+_auth_calls = defaultdict(deque)             # 주소별 가입·로그인 시도 시각
+AUTH_PER_10MIN = 30
+
+
+def check_auth_rate(request: Request):
+    host = request.client.host if request.client else "?"
+    now = time.time()
+    with _llm_lock:
+        q = _auth_calls[host]
+        while q and now - q[0] > 600:
+            q.popleft()
+        if len(q) >= AUTH_PER_10MIN:
+            raise HTTPException(429, "가입·로그인 시도가 너무 많습니다. 잠시 후 다시 시도하세요.")
+        q.append(now)
+
+
+def bearer(request: Request) -> str:
+    h = request.headers.get("authorization", "")
+    return h[7:].strip() if h.lower().startswith("bearer ") else ""
+
+
+def current_user(request: Request, required: bool = False):
+    """Authorization: Bearer <토큰> 이 있으면 사용자, 없으면 None (로그인 없이도 쓸 수 있다)."""
+    tok = bearer(request)
+    if not tok:
+        if required:
+            raise HTTPException(401, "로그인이 필요합니다.")
+        return None
+    user = db.user_by_token(tok)
+    if user is None:
+        raise HTTPException(401, "로그인이 만료되었거나 올바르지 않습니다. 다시 로그인하세요.")
+    return user
+
+
 def check_target(low, high):
     if (low is None) != (high is None):
         raise HTTPException(400, "target_low 와 target_high 는 함께 보내야 합니다.")
@@ -109,7 +154,16 @@ def check_reps(n: int) -> int:
     return n
 
 
-def make_summary(df: pd.DataFrame, target, reps_per_set) -> dict:
+def check_exercise(exercise: str) -> str:
+    ex = next((e for e in EXERCISES if e["id"] == exercise), None)
+    if ex is None:
+        raise HTTPException(400, f"알 수 없는 운동입니다: {exercise!r}")
+    if not ex["enabled"]:
+        raise HTTPException(400, f"{ex['name']} 분석은 아직 준비 중입니다.")
+    return exercise
+
+
+def make_summary(df: pd.DataFrame, target, reps_per_set, exercise: str = "squat") -> dict:
     if "knee" not in df or not ("time_s" in df or "frame" in df):
         raise HTTPException(400, "각도 데이터에 knee 열과 time_s(또는 frame) 열이 필요합니다.")
     if len(df) < MIN_FRAMES:
@@ -117,16 +171,17 @@ def make_summary(df: pd.DataFrame, target, reps_per_set) -> dict:
     if pd.to_numeric(df["knee"], errors="coerce").notna().sum() < MIN_FRAMES:
         raise HTTPException(422, "무릎 각도가 측정된 프레임이 거의 없습니다. 전신(어깨~발목)이 보이게 다시 촬영하세요.")
     try:
-        return summarize(df, target=target, reps_per_set=reps_per_set)
+        return personal.add_depth_fields(summarize(df, target=target, reps_per_set=reps_per_set, exercise=exercise))
     except HTTPException:
         raise
     except Exception as e:                  # 데이터 형식 문제
         raise HTTPException(422, f"요약을 만들 수 없습니다: {e}")
 
 
-def make_feedback(summary: dict, ctx: dict, provider: str) -> dict:
+def make_feedback(summary: dict, ctx: dict, provider: str, ui_rule: bool = True) -> dict:
+    """ui_rule=True: 화면과 같은 판정(목표 깊이 이하 = 달성, 30° 넘게 더 깊으면 경고)으로 coach.py 가 지적하도록 요약 사본을 바꿔 넘긴다."""
     try:
-        return generate_feedback(summary, ctx, provider)
+        return generate_feedback(personal.for_coach(summary) if ui_rule else summary, ctx, provider)
     except (KeyError, TypeError, ValueError, AttributeError) as e:   # 요약 JSON 의 형식이 맞지 않음
         raise HTTPException(422, f"세션 요약 형식이 올바르지 않습니다: {e!r}")
     except Exception as e:                  # LLM 호출 실패(키 없음·네트워크 등)
@@ -142,6 +197,24 @@ def get_process_video():
     return process_video
 
 
+def finish_upload(user, summary: dict, feedback: dict, exercise: str, provider: str, mode: str, use_saved: bool) -> dict:
+    """업로드류 분석의 응답을 만든다. 로그인했으면 저장된 상태에서 이어 계산하고 결과를 DB 에 저장한다."""
+    saved = db.get_state(user["id"], exercise)[0] if (user and use_saved) else None
+    pers, new_state = personal.for_upload(summary, exercise, saved)
+    out = {"summary": summary, "feedback": feedback, "personalization": pers, "saved": False}
+    if user:
+        try:
+            decs = (pers or {}).get("sets", [])
+            out["session_id"] = db.save_upload_session(user["id"], exercise, mode, summary, feedback, provider, decs)
+            if new_state:
+                db.save_state(user["id"], exercise, new_state)
+            out["saved"] = True
+        except Exception:                      # 저장 실패가 분석 결과를 막지 않게
+            import traceback
+            traceback.print_exc()
+    return out
+
+
 # ---------------------------------------------------------------- 화면·상태
 NO_CACHE = {"Cache-Control": "no-store"}      # 폰 브라우저가 예전 화면 파일을 쓰지 않도록
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -154,8 +227,14 @@ def home():
 
 @app.get("/live")
 def live():
-    """실시간 촬영·분석 화면 (폰 브라우저가 카메라를 직접 연다 -> HTTPS 필요)."""
-    return FileResponse(STATIC / "live.html", headers=NO_CACHE)
+    """예전 주소. 이제 첫 화면(/)에서 실시간 촬영을 고른다."""
+    return RedirectResponse("/?mode=live")
+
+
+@app.get("/api/exercises")
+def exercises():
+    """첫 화면의 운동 선택 목록. enabled=False 는 '준비 중'으로 표시된다."""
+    return EXERCISES
 
 
 @app.get("/api/pose-config")
@@ -180,12 +259,16 @@ def analyze_video(
     reps_per_set: int = Form(0),
     provider: str = Form("mock"),          # mock | claude | openai
     context: Optional[str] = Form(None),   # context.json 내용 (선택)
+    exercise: str = Form("squat"),
+    use_saved: bool = Form(True),          # 로그인했을 때 저장된 개인화 상태에서 이어서 계산할지
 ):
     """영상 업로드 -> step2(각도) -> step5(요약) -> coach(피드백) 한 번에."""
+    user = current_user(request)
     ext = Path(video.filename or "").suffix.lower()
     if ext not in VIDEO_EXTS:
         raise HTTPException(400, f"지원하지 않는 영상 형식입니다: {ext or '(확장자 없음)'}")
     target, reps_per_set = check_target(target_low, target_high), check_reps(reps_per_set)
+    exercise = check_exercise(exercise)
     ctx = parse_context(context)
     process_video = get_process_video()
     check_provider(provider, request)      # 한도 차감은 입력 검사를 다 통과한 뒤에
@@ -213,8 +296,8 @@ def analyze_video(
         raise HTTPException(422, "영상을 읽지 못했습니다. 아이폰 기본 형식(HEVC)이면 "
                                  "설정 > 카메라 > 포맷 > '호환성 우선'으로 다시 촬영해 보세요.")
 
-    summary = make_summary(df, target, reps_per_set)
-    return {"summary": summary, "feedback": make_feedback(summary, ctx, provider)}
+    summary = make_summary(df, target, reps_per_set, exercise)
+    return finish_upload(user, summary, make_feedback(summary, ctx, provider), exercise, provider, "upload", use_saved)
 
 
 @app.post("/api/analyze-csv", dependencies=[Depends(require_key)])
@@ -226,9 +309,13 @@ def analyze_csv(
     reps_per_set: int = Form(0),
     provider: str = Form("mock"),
     context: Optional[str] = Form(None),
+    exercise: str = Form("squat"),
+    use_saved: bool = Form(True),
 ):
     """이미 만든 angles.csv 로 요약 + 피드백 (mediapipe 없이도 동작)."""
+    user = current_user(request)
     target, reps_per_set = check_target(target_low, target_high), check_reps(reps_per_set)
+    exercise = check_exercise(exercise)
     ctx = parse_context(context)
     raw = csv.file.read(MAX_CSV + 1)
     if len(raw) > MAX_CSV:
@@ -237,9 +324,9 @@ def analyze_csv(
         df = pd.read_csv(io.BytesIO(raw))
     except Exception:
         raise HTTPException(400, "CSV 를 읽을 수 없습니다 (비어 있거나 형식이 다릅니다).")
-    summary = make_summary(df, target, reps_per_set)
+    summary = make_summary(df, target, reps_per_set, exercise)
     check_provider(provider, request)
-    return {"summary": summary, "feedback": make_feedback(summary, ctx, provider)}
+    return finish_upload(user, summary, make_feedback(summary, ctx, provider), exercise, provider, "csv", use_saved)
 
 
 CSV_COLS = ["frame", "time_s", "side", "knee", "hip", "trunk", "ankle",
@@ -247,24 +334,13 @@ CSV_COLS = ["frame", "time_s", "side", "knee", "hip", "trunk", "ankle",
 MAX_ROWS = 200_000
 
 
-class RowsRequest(BaseModel):
-    rows: List[dict]               # 브라우저가 프레임마다 계산한 각도 (step2 CSV 와 같은 열)
-    target_low: Optional[float] = None
-    target_high: Optional[float] = None
-    reps_per_set: int = 0
-    provider: str = "mock"
-    context: dict = {}
-
-
-@app.post("/api/analyze-rows", dependencies=[Depends(require_key)])
-def analyze_rows(req: RowsRequest, request: Request):
-    """실시간 화면(/live)이 보낸 프레임별 각도 -> step5 요약 -> 코칭.  영상·MediaPipe 는 서버에서 쓰지 않는다."""
-    target, reps_per_set = check_target(req.target_low, req.target_high), check_reps(req.reps_per_set)
-    if len(req.rows) > MAX_ROWS:
+def rows_to_df(rows: list) -> pd.DataFrame:
+    """브라우저가 보낸 프레임별 각도 목록 -> step2 CSV 와 같은 열의 DataFrame."""
+    if len(rows) > MAX_ROWS:
         raise HTTPException(413, "프레임이 너무 많습니다.")
-    if len(req.rows) < MIN_FRAMES:
+    if len(rows) < MIN_FRAMES:
         raise HTTPException(400, f"프레임이 너무 적습니다 (최소 {MIN_FRAMES}).")
-    df = pd.DataFrame(req.rows)
+    df = pd.DataFrame(rows)
     for c in CSV_COLS:
         if c not in df:
             df[c] = "" if c == "side" else float("nan")
@@ -274,10 +350,183 @@ def analyze_rows(req: RowsRequest, request: Request):
         raise HTTPException(400, "time_s 가 올바르지 않습니다 (숫자이며 증가해야 함).")
     for c in ("knee", "hip", "trunk", "ankle"):
         df[c] = pd.to_numeric(df[c], errors="coerce")
-    summary = make_summary(df, target, reps_per_set)
+    return df
+
+
+class RowsRequest(BaseModel):
+    rows: List[dict]               # 브라우저가 프레임마다 계산한 각도 (step2 CSV 와 같은 열)
+    target_low: Optional[float] = None
+    target_high: Optional[float] = None
+    reps_per_set: int = 0
+    provider: str = "mock"
+    context: dict = {}
+    exercise: str = "squat"
+    use_saved: bool = True
+
+
+@app.post("/api/analyze-rows", dependencies=[Depends(require_key)])
+def analyze_rows(req: RowsRequest, request: Request):
+    """실시간 촬영 화면이 보낸 프레임별 각도 -> step5 요약 -> 코칭.  영상·MediaPipe 는 서버에서 쓰지 않는다."""
+    user = current_user(request)
+    target, reps_per_set = check_target(req.target_low, req.target_high), check_reps(req.reps_per_set)
+    exercise = check_exercise(req.exercise)
+    df = rows_to_df(req.rows)
+    summary = make_summary(df, target, reps_per_set, exercise)
     check_provider(req.provider, request)
-    return {"summary": summary, "feedback": make_feedback(summary, req.context, req.provider),
-            "frames": int(len(df)), "duration_s": float(df["time_s"].iloc[-1])}
+    out = finish_upload(user, summary, make_feedback(summary, req.context, req.provider), exercise, req.provider, "rows", req.use_saved)
+    return dict(out, frames=int(len(df)), duration_s=float(df["time_s"].iloc[-1]))
+
+
+# ---------------------------------------------------------------- 계정·기록
+class AuthRequest(BaseModel):
+    name: str
+    pin: str
+
+
+@app.post("/api/auth/signup", dependencies=[Depends(require_key)])
+def signup(req: AuthRequest, request: Request):
+    check_auth_rate(request)
+    try:
+        user = db.create_user(req.name, req.pin)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"token": db.new_token(user["id"]), "user": user}
+
+
+@app.post("/api/auth/login", dependencies=[Depends(require_key)])
+def login(req: AuthRequest, request: Request):
+    check_auth_rate(request)
+    try:
+        user = db.login(req.name, req.pin)
+    except db.LoginError as e:
+        raise HTTPException(401, str(e))
+    return {"token": db.new_token(user["id"]), "user": user}
+
+
+@app.post("/api/auth/logout", dependencies=[Depends(require_key)])
+def logout(request: Request):
+    current_user(request, required=True)
+    db.drop_token(bearer(request))
+    return {"ok": True}
+
+
+@app.get("/api/me", dependencies=[Depends(require_key)])
+def me(request: Request):
+    return {"user": current_user(request, required=True)}
+
+
+@app.get("/api/me/state", dependencies=[Depends(require_key)])
+def me_state(request: Request, exercise: str = "squat"):
+    """저장된 개인화 상태: 다음 운동을 시작할 때 이어받을 목표 각도 범위."""
+    user = current_user(request, required=True)
+    check_exercise(exercise)
+    state, updated = db.get_state(user["id"], exercise)
+    if not state:
+        return {"saved": False}
+    try:
+        return {"saved": True, "next_angle_range_deg": personal.range_of_state(state), "updated_at": updated,
+                "sets_recorded": len(state.get("history", []))}
+    except ValueError:
+        return {"saved": False}
+
+
+@app.delete("/api/me/state", dependencies=[Depends(require_key)])
+def me_state_reset(request: Request, exercise: str = "squat"):
+    user = current_user(request, required=True)
+    check_exercise(exercise)
+    db.clear_state(user["id"], exercise)
+    return {"ok": True}
+
+
+@app.get("/api/me/history", dependencies=[Depends(require_key)])
+def me_history(request: Request, limit: int = 30):
+    user = current_user(request, required=True)
+    return db.history(user["id"], max(1, min(limit, 200)))
+
+
+@app.delete("/api/me", dependencies=[Depends(require_key)])
+def me_delete(request: Request):
+    """내 계정과 모든 기록을 지운다."""
+    user = current_user(request, required=True)
+    db.delete_user(user["id"])
+    return {"ok": True}
+
+
+class SetRequest(BaseModel):
+    rows: List[dict]                       # 이번 세트의 프레임별 각도
+    exercise: str = "squat"
+    target_low: float                      # 이번 세트에 적용한 목표 각도 범위
+    target_high: float
+    state: Optional[dict] = None           # 직전 응답의 personalization.state (첫 세트는 없음)
+    pain_0_10: Optional[float] = None      # 이번 세트 중 입력한 가장 강한 통증 (없으면 생략)
+    use_saved: bool = True                 # 첫 세트에서 로그인한 사용자의 저장된 상태를 이어받을지
+    session_id: Optional[int] = None       # 로그인했을 때: 직전 응답의 session_id (첫 세트는 없음)
+
+
+@app.post("/api/analyze-set", dependencies=[Depends(require_key)])
+def analyze_set(req: SetRequest, request: Request):
+    """실시간 촬영의 세트 1개 -> 세트 요약 + 다음 세트 목표.  LLM 은 부르지 않는다 (세션이 끝날 때 /api/finish-session)."""
+    user = current_user(request)
+    target = check_target(req.target_low, req.target_high)
+    exercise = check_exercise(req.exercise)
+    if req.pain_0_10 is not None and not 0 <= req.pain_0_10 <= 10:
+        raise HTTPException(400, "pain_0_10 은 0~10 이어야 합니다.")
+    df = rows_to_df(req.rows)
+    summary = make_summary(df, target, 0, exercise)
+    sets = summary.get("set_summary") or []
+    if not sets or not sets[0].get("reps"):
+        raise HTTPException(422, f"반복이 인식되지 않았습니다. 무릎각이 {pu.DOWN_TH:g}° 아래로 내려갔다가 "
+                                 f"{pu.UP_TH:g}° 위로 올라오는 동작이 필요합니다. 전신이 보이는지 확인하고 세트를 다시 하세요.")
+    saved = db.get_state(user["id"], exercise)[0] if (user and req.use_saved and not req.state) else None
+    try:
+        base = req.state or saved
+        state = personal.state_from_dict(base) if base else personal.initial_state(exercise, target)
+        new_state, decs = personal.step_sets(summary, state, req.pain_0_10)
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, f"개인화 계산 입력이 올바르지 않습니다: {e}")
+    out = {"summary": summary, "personalization": dict(decs[-1], state=personal.json_safe(new_state.to_dict())),
+           "frames": int(len(df)), "duration_s": float(df["time_s"].iloc[-1]), "saved": False}
+    if user:
+        try:
+            sid = db.ensure_session(user["id"], exercise, "live", req.session_id)
+            db.add_set(sid, user["id"], sets[0], target, req.pain_0_10, decs[-1])
+            db.save_state(user["id"], exercise, out["personalization"]["state"])
+            out.update(session_id=sid, saved=True)
+        except db.NotFound as e:
+            raise HTTPException(404, str(e))
+    return out
+
+
+class FinishRequest(BaseModel):
+    summaries: List[dict]                  # 세트마다 받은 summary (analyze-set 응답)
+    personalization: List[dict] = []       # 세트마다 받은 personalization (state 는 빼고 보내도 됨)
+    context: dict = {}                     # 예: {"pain_report": {...}}
+    provider: str = "mock"
+    exercise: str = "squat"
+    session_id: Optional[int] = None       # 로그인했을 때: analyze-set 이 돌려준 session_id
+
+
+@app.post("/api/finish-session", dependencies=[Depends(require_key)])
+def finish_session(req: FinishRequest, request: Request):
+    """세트별 요약을 한 세션으로 합쳐 코칭 피드백을 만든다."""
+    user = current_user(request)
+    check_exercise(req.exercise)
+    try:
+        merged = personal.merge_summaries(req.summaries)
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, f"세트 요약을 합칠 수 없습니다: {e}")
+    ctx = dict(req.context)
+    if req.personalization:
+        ctx["personalization"] = personal.coach_context(req.personalization)
+    check_provider(req.provider, request)
+    out = {"summary": merged, "feedback": make_feedback(merged, ctx, req.provider), "saved": False}
+    if user and req.session_id is not None:
+        try:
+            db.finish_session(req.session_id, user["id"], out["feedback"], req.provider, req.context.get("pain_report"))
+            out.update(saved=True, session_id=req.session_id)
+        except db.NotFound as e:
+            raise HTTPException(404, str(e))
+    return out
 
 
 class CoachRequest(BaseModel):
@@ -292,4 +541,4 @@ def coach(req: CoachRequest, request: Request):
     if not isinstance(req.summary.get("set_summary"), list):
         raise HTTPException(400, "summary 는 step5 결과(set_summary 포함)여야 합니다.")
     check_provider(req.provider, request)
-    return make_feedback(req.summary, req.context, req.provider)
+    return make_feedback(req.summary, req.context, req.provider, ui_rule=False)

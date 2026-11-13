@@ -183,6 +183,9 @@ def summarize(df, target=None, reps_per_set=0, exercise="squat", session_id="ses
         row = dict(set=si, reps=len(ch))
         if a.target and ch:
             row["in_range_reps"] = int(sum(a.target[0] <= m <= a.target[1] for m in mins))
+            # 한쪽 판정: 목표 깊이(= 목표 범위의 가운데) 이하까지 내려간 횟수. 더 깊이 앉아도 인정한다 (in_range_reps 와 다름).
+            # 내각이라 숫자가 작을수록 깊다. in_range_reps 는 기존 코드(coach.py 등)가 쓰므로 그대로 두고 필드를 추가했다.
+            row["reach_reps"] = int(sum(m <= (a.target[0] + a.target[1]) / 2 for m in mins))
         row["knee_angle"] = (dict(avg=round(float(np.mean(mins)), 1), min=float(min(mins)),
                                   max=float(max(mins))) if mins else None)
         row["hip_angle"] = dict(avg=round(float(np.mean(hips)), 1)) if hips else None

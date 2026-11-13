@@ -110,7 +110,7 @@ stability/
 | `process_video(source, out_csv, show=True)` | `step2_angle.py` | 영상 1개 → 프레임별 각도 CSV 저장, DataFrame 반환 (영상을 못 열면 `None`). 서버에서는 `show=False` |
 | `summarize(df, target=None, reps_per_set=0, ...)` | `step5_session_summary.py` | 각도 DataFrame → 세션 요약 dict |
 
-폰에서 **촬영하며 실시간으로 분석**하는 화면(`/live`)은 이 폴더의 `pose_utils.py` 를 JS 로 옮긴 코드를 씁니다. 자세한 사용법은 `../server/README.md` 를 보세요.
+폰에서 **촬영하며 실시간으로 분석**하는 화면(웹 서버 첫 화면의 "실시간 촬영")은 이 폴더의 `pose_utils.py` 를 JS 로 옮긴 코드를 씁니다. 자세한 사용법은 `../server/README.md` 를 보세요.
 
 ## 주의사항
 
@@ -123,4 +123,4 @@ stability/
 - 조명·거리·각도별 안정성 테스트
 - 뒤꿈치 들림·앞뒤 흔들림 지표 (어깨–엉덩이 길이로 정규화)
 - 운동 5종별 기준 ROM 정리
-- 스마트폰 카메라 연동: 웹 `/live`(실시간)로 1차 구현됨 (`../server/README.md`). PC 와 폰에서 같은 동작을 찍어 각도·반복 횟수를 비교하는 검증, 앱(Flutter) 연동은 남아 있음
+- 스마트폰 카메라 연동: 웹 첫 화면의 "실시간 촬영"으로 1차 구현됨 (`../server/README.md`). PC 와 폰에서 같은 동작을 찍어 각도·반복 횟수를 비교하는 검증, 앱(Flutter) 연동은 남아 있음
