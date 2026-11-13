@@ -9,3 +9,5 @@ venv/
 .venv/
 env/
 ENV/
+cert.pem
+key.pem

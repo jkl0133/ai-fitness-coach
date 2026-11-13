@@ -17,6 +17,7 @@
 | `stability/` | 사용자별 안정성 점수 (흔들림·멈춤·협응·깊이 재현성) | `stability/README.md` |
 | `personalization/` | 세트 결과로 다음 목표 ROM을 조정하는 자가조정 엔진 | `personalization/README.md` |
 | `LLM_coaching/` | 규칙 엔진 + LLM(Claude/OpenAI/mock)으로 코칭 피드백 생성 | `LLM_coaching/README.md` |
+| `server/` | FastAPI 웹 서버: 영상 업로드 → 각도 → 요약 → 코칭을 API 하나로 묶음 (위 폴더 코드를 수정 없이 import) | `server/README.md` |
 
 반복 감지 기준 `DOWN_TH`/`UP_TH`(130/160)는 `fitcue-data/pose_utils.py` **한 곳**에서만 바꿉니다. step3·4·5와 `stability`가 모두 이 값을 가져다 씁니다.
 
@@ -47,6 +48,7 @@ pip install -r requirements.txt
 ```
 -r fitcue-data/requirements.txt     # mediapipe, opencv, numpy, pandas, matplotlib 등 (pip freeze 결과)
 -r LLM_coaching/requirements.txt    # anthropic, openai, python-dotenv
+-r server/requirements.txt          # fastapi, uvicorn, python-multipart (+ 테스트용 httpx)
 ```
 
 | 패키지 | 쓰는 곳 |
@@ -56,6 +58,7 @@ pip install -r requirements.txt
 | `numpy`, `pandas` | 각도 계산, CSV 처리 (`pose_utils`, step2~5, `stability`) |
 | `matplotlib` | 각도 그래프 (`step3`) |
 | `anthropic`, `openai`, `python-dotenv` | LLM 코칭 (`coach.py`) |
+| `fastapi`, `uvicorn`, `python-multipart` | 웹 서버 (`server/`) |
 
 `stability/` 는 numpy(CLI에서 `--angles` 사용 시 pandas), `personalization/` 은 표준 라이브러리만 씁니다 (그래프 `--plot` 만 matplotlib).
 
@@ -126,17 +129,31 @@ python coach.py sample_session_summary.json --context sample_context.json --prov
 
 통증 4 이상이면 코칭 대신 중단 안내가 나오는 등 안전 규칙이 LLM보다 먼저 적용됩니다.
 
+### 5) 웹 서버 — `server/`
+
+저장소 **루트**에서 실행합니다. 영상 한 개를 올리면 위 1)~4)의 step2 → step5 → 코칭을 한 번에 돌려 줍니다.
+
+```bash
+uvicorn server.main:app --reload       # http://127.0.0.1:8000 (화면), /docs (API 테스트)
+```
+
+폰에서 촬영하며 **실시간으로 분석**하려면 `/live` 화면을 씁니다 (카메라 때문에 **HTTPS 필요** — 터널 또는 자체 인증서, `server/README.md` 참고).
+
+외부에 공개할 때는 `FITCUE_API_KEY` 설정이 필요합니다. 자세한 내용은 `server/README.md` 를 보세요.
+
 ## 테스트
 
 ```bash
 cd fitcue-data      && python test_pose_utils.py    # 7개  (각도·반복 감지, test_vectors.json 과 같은 기준)
 cd stability        && python test_stability.py     # 15개
 cd personalization  && python test_autoreg.py       # 82개
+python -m server.test_server                        # 49개 (저장소 루트에서)
+node server/test_core.mjs                           # 실시간 화면의 JS 계산이 Python 과 같은지
 ```
 
 ## 현재 상태와 한계
 
-- **입력은 영상 파일만** 지원합니다. 카메라·스마트폰 실시간 촬영과 웹/앱 연동은 아직 없습니다.
+- step2 는 **영상 파일만** 입력으로 받습니다. 카메라 입력은 없습니다. 웹 서버(`server/`)는 영상 업로드와 폰 브라우저 실시간 촬영(`/live`)을 지원합니다.
 - 측면 촬영 스쿼트만 대상입니다. 정면·대각선·다른 운동은 아직 기준이 없습니다.
 - `stability` 의 협응 판정이 정상 스쿼트를 이탈로 잡을 수 있어 실제 영상 기준 조정이 필요합니다 (팀 논의 중).
 - `LLM_coaching/coach.py` 는 아직 개인화 결과(세트별 목표 범위)와 몸통 기울기(`trunk_angle`)를 사용하지 않습니다. 몸통 기울기의 '과도한 숙임' 기준도 미정입니다.

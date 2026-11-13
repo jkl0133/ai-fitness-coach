@@ -94,6 +94,20 @@ def main():
     a = ap.parse_args()
 
     df = pd.read_csv(a.csv)
+    out = summarize(df, target=a.target, reps_per_set=a.reps_per_set, exercise=a.exercise,
+                    session_id=a.session_id, fps=a.fps, verbose=a.verbose)
+    with open(a.out, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, indent=2)
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    print(f"\n저장: {a.out}")
+
+
+def summarize(df, target=None, reps_per_set=0, exercise="squat", session_id="session-001",
+              fps=30.0, verbose=False):
+    """프레임별 각도 DataFrame(angles.csv 내용) -> 세션 요약 dict.
+    CLI(main)와 웹 서버(FastAPI)가 같이 쓰는 함수."""
+    a = argparse.Namespace(target=target, reps_per_set=reps_per_set, exercise=exercise,
+                           session_id=session_id, fps=fps, verbose=verbose)
     t = df["time_s"].to_numpy() if "time_s" in df else df["frame"].to_numpy() / a.fps
     knee_raw = df["knee"].to_numpy(dtype=float)
     hip = df["hip"].to_numpy(dtype=float) if "hip" in df else np.full(len(df), np.nan)
@@ -204,10 +218,7 @@ def main():
         quality=dict(frames=int(len(df)), missing_rate=round(missing_rate, 3),
                      jitter_deg=round(jitter, 2)),
     )
-    with open(a.out, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, indent=2)
-    print(json.dumps(out, ensure_ascii=False, indent=2))
-    print(f"\n저장: {a.out}")
+    return out
 
 
 if __name__ == "__main__":
