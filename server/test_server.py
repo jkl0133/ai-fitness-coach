@@ -110,6 +110,19 @@ os.environ["FITCUE_API_KEY"] = "secret"
 check("rows key", rr().status_code == 401 and rr(headers={"X-API-Key": "secret"}).status_code == 200)
 del os.environ["FITCUE_API_KEY"]
 
+# ---- 기준값(pose_utils.py)을 서버가 내려준다 -> JS 에 복사본이 없어야 한다
+import re
+import pose_utils as pu  # noqa: E402  (main 이 이미 fitcue-data 를 경로에 추가함)
+pc = c.get("/api/pose-config")
+check("pose-config", pc.status_code == 200 and pc.json() == {"vis_threshold": pu.VIS_THRESHOLD, "down_th": pu.DOWN_TH,
+      "up_th": pu.UP_TH, "smooth_window": pu.SMOOTH_WINDOW}, pc.text[:100])
+js = (ROOT / "server" / "static" / "fitcue_core.js").read_text(encoding="utf-8")
+check("js has no copied thresholds", not re.search(r"\b(%d|%d)\b" % (pu.DOWN_TH, pu.UP_TH), js))
+check("live uses pose-config", "/api/pose-config" in (ROOT / "server" / "static" / "live.html").read_text(encoding="utf-8"))
+os.environ["FITCUE_API_KEY"] = "secret"
+check("pose-config open", c.get("/api/pose-config").status_code == 200)
+del os.environ["FITCUE_API_KEY"]
+
 # ---- 영상
 calls = {"n": 0}
 

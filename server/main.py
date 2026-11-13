@@ -39,6 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "fitcue-data"))
 sys.path.insert(0, str(ROOT / "LLM_coaching"))
 
+import pose_utils as pu                       # noqa: E402  (기준값의 유일한 출처)
 from step5_session_summary import summarize  # noqa: E402
 from coach import generate_feedback          # noqa: E402
 
@@ -155,6 +156,12 @@ def home():
 def live():
     """실시간 촬영·분석 화면 (폰 브라우저가 카메라를 직접 연다 -> HTTPS 필요)."""
     return FileResponse(STATIC / "live.html", headers=NO_CACHE)
+
+
+@app.get("/api/pose-config")
+def pose_config():
+    """폰 실시간 화면(JS)이 쓰는 기준값. pose_utils.py 의 값을 그대로 내려주므로 JS 에 따로 적어 둘 필요가 없다."""
+    return {"vis_threshold": pu.VIS_THRESHOLD, "down_th": pu.DOWN_TH, "up_th": pu.UP_TH, "smooth_window": pu.SMOOTH_WINDOW}
 
 
 @app.get("/api/health")

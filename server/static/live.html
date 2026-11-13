@@ -191,6 +191,9 @@ function schedule() {
 $("bStart").onclick = async () => {
   $("bStart").disabled = true; $("bStart").textContent = "모델 불러오는 중...";
   try {
+    const cr = await fetch("/api/pose-config");      // 기준값은 서버(pose_utils.py)에서 받는다 (JS 에 따로 적지 않음)
+    if (!cr.ok) throw new Error("서버에서 기준값을 받지 못했습니다 (" + cr.status + "). 서버를 최신 버전으로 다시 시작하세요.");
+    core.configure(await cr.json());
     landmarker ??= await loadModel();
     await openCamera();
     $("camerr").hidden = true; mode = "ready"; running = true; schedule();

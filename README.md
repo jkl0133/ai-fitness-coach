@@ -7,6 +7,8 @@
 ```
 영상 ─► fitcue-data ─► stability ─► personalization ─► LLM_coaching ─► 코칭 문장
         (각도·횟수·요약)  (안정성 점수)  (목표 ROM 조정)     (규칙 + LLM)
+
+웹 서버(server/): 영상 업로드 또는 폰 실시간 촬영 ─► fitcue-data ─► LLM_coaching   (stability·personalization 은 아직 미연결)
 ```
 
 ## 폴더 구성
@@ -17,9 +19,11 @@
 | `stability/` | 사용자별 안정성 점수 (흔들림·멈춤·협응·깊이 재현성) | `stability/README.md` |
 | `personalization/` | 세트 결과로 다음 목표 ROM을 조정하는 자가조정 엔진 | `personalization/README.md` |
 | `LLM_coaching/` | 규칙 엔진 + LLM(Claude/OpenAI/mock)으로 코칭 피드백 생성 | `LLM_coaching/README.md` |
-| `server/` | FastAPI 웹 서버: 영상 업로드 → 각도 → 요약 → 코칭을 API 하나로 묶음 (위 폴더 코드를 수정 없이 import) | `server/README.md` |
+| `server/` | FastAPI 웹 서버: 영상 업로드(촬영 후 업로드 포함) 또는 폰 브라우저 **실시간 촬영·분석** → 각도 → 요약 → 코칭을 API 하나로 묶음 (위 폴더 코드를 import) | `server/README.md` |
 
-반복 감지 기준 `DOWN_TH`/`UP_TH`(130/160)는 `fitcue-data/pose_utils.py` **한 곳**에서만 바꿉니다. step3·4·5와 `stability`가 모두 이 값을 가져다 씁니다.
+반복 감지 기준 `DOWN_TH`/`UP_TH`(130/160)는 Python 쪽에서는 `fitcue-data/pose_utils.py` **한 곳**에서만 바꿉니다. step3·4·5와 `stability`가 모두 이 값을 가져다 씁니다.
+
+> 폰 실시간 화면(`server/static/fitcue_core.js`)은 같은 계산을 JS 로 옮긴 것이지만 **기준값을 따로 가지고 있지 않습니다.** 서버가 `pose_utils.py` 의 값(`DOWN_TH`, `UP_TH`, `SMOOTH_WINDOW`, `VIS_THRESHOLD`)을 `/api/pose-config` 로 내려주고 화면이 시작할 때 받아 씁니다. 그래서 `pose_utils.py` 한 곳만 바꾸면 폰 화면도 따라갑니다. (바꾼 뒤에는 `python gen_test_vectors.py` 로 `test_vectors.json` 을 다시 만들고 `node server/test_core.mjs` 로 확인하세요.)
 
 ## 설치
 
@@ -58,13 +62,13 @@ pip install -r requirements.txt
 | `numpy`, `pandas` | 각도 계산, CSV 처리 (`pose_utils`, step2~5, `stability`) |
 | `matplotlib` | 각도 그래프 (`step3`) |
 | `anthropic`, `openai`, `python-dotenv` | LLM 코칭 (`coach.py`) |
-| `fastapi`, `uvicorn`, `python-multipart` | 웹 서버 (`server/`) |
+| `fastapi`, `uvicorn`, `python-multipart` | 웹 서버 (`server/`). `httpx` 는 서버 테스트에만 사용 |
 
 `stability/` 는 numpy(CLI에서 `--angles` 사용 시 pandas), `personalization/` 은 표준 라이브러리만 씁니다 (그래프 `--plot` 만 matplotlib).
 
 **설치 오류가 나면**
 - `UnicodeDecodeError`(cp949): `requirements.txt` 에 한글 주석을 넣으면 오래된 pip 이 잘못 읽습니다. 루트 파일은 영문만 유지하세요. (`fitcue-data/requirements.txt` 는 UTF-16 으로 저장되어 있습니다. 그래도 오류가 나면 폴더별로 `pip install -r fitcue-data/requirements.txt`, `pip install -r LLM_coaching/requirements.txt` 를 따로 실행하세요.)
-- 필요한 곳은 `venv/`, `.env`, `__pycache__/`, `*.png`, `*.jpg` 가 `.gitignore` 로 제외되어 있습니다.
+- `venv/`, `.env`, `cert.pem`, `key.pem`, `__pycache__/`, `*.png`, `*.jpg` 는 `.gitignore` 로 제외되어 있어 저장소에 올라가지 않습니다.
 
 LLM 코칭을 **실제 API로** 쓸 때만 키가 필요합니다. `LLM_coaching/.env.example` 을 `LLM_coaching/.env` 로 복사해 키를 넣으세요 (mock 모드는 키 불필요).
 
@@ -131,29 +135,38 @@ python coach.py sample_session_summary.json --context sample_context.json --prov
 
 ### 5) 웹 서버 — `server/`
 
-저장소 **루트**에서 실행합니다. 영상 한 개를 올리면 위 1)~4)의 step2 → step5 → 코칭을 한 번에 돌려 줍니다.
+**저장소 루트**에서 실행합니다 (앞 단계에서 하위 폴더로 이동했다면 `cd ..`로 돌아오세요). 영상 한 개를 올리면 위 1)~4)의 step2 → step5 → 코칭을 한 번에 돌려 줍니다.
 
 ```bash
+cd ..
 uvicorn server.main:app --reload       # http://127.0.0.1:8000 (화면), /docs (API 테스트)
 ```
 
-폰에서 촬영하며 **실시간으로 분석**하려면 `/live` 화면을 씁니다 (카메라 때문에 **HTTPS 필요** — 터널 또는 자체 인증서, `server/README.md` 참고).
+| 화면 | 기능 | 폰에서 쓰려면 |
+|---|---|---|
+| `/` | 📷 폰 카메라 앱으로 촬영 후 업로드 / 🎞 저장된 영상 업로드 / angles.csv 업로드 | 같은 Wi-Fi + `--host 0.0.0.0` (HTTP 가능) |
+| `/live` | 폰 브라우저가 카메라를 직접 열고 **촬영하는 동안 실시간 분석** | **HTTPS 필요** — 터널(`cloudflared`) 권장 |
 
-외부에 공개할 때는 `FITCUE_API_KEY` 설정이 필요합니다. 자세한 내용은 `server/README.md` 를 보세요.
+- 외부에 공개할 때는 `FITCUE_API_KEY` 를 꼭 설정하고, 화면의 "접근 키" 칸에 **같은 값**을 입력합니다.
+- 설치부터 터널, 문제 해결까지는 `server/README.md` 를 보세요.
 
 ## 테스트
+
+`node server/test_core.mjs` 는 Node.js 가 설치되어 있어야 합니다. 나머지는 Python 만 있으면 됩니다.
 
 ```bash
 cd fitcue-data      && python test_pose_utils.py    # 7개  (각도·반복 감지, test_vectors.json 과 같은 기준)
 cd stability        && python test_stability.py     # 15개
 cd personalization  && python test_autoreg.py       # 82개
-python -m server.test_server                        # 49개 (저장소 루트에서)
-node server/test_core.mjs                           # 실시간 화면의 JS 계산이 Python 과 같은지
+python -m server.test_server                        # 53개 (저장소 루트에서)
+node server/test_core.mjs                           # 실시간 화면의 JS 계산이 Python 과 같은지 (기준값은 pose_utils.py 에서 읽음, python 도 필요)
 ```
 
 ## 현재 상태와 한계
 
-- step2 는 **영상 파일만** 입력으로 받습니다. 카메라 입력은 없습니다. 웹 서버(`server/`)는 영상 업로드와 폰 브라우저 실시간 촬영(`/live`)을 지원합니다.
+- `step2_angle.py` 는 **영상 파일만** 입력으로 받습니다 (PC 카메라 직접 입력 없음). 카메라 촬영은 웹 서버(`server/`)의 `/`(촬영 후 업로드)와 `/live`(실시간)로 합니다.
+- 폰 실시간 분석(`/live`)은 브라우저용 MediaPipe 를 쓰므로 Python(0.10.14)과 랜드마크 값이 조금 다를 수 있습니다. **같은 동작을 PC(step2)와 폰으로 각각 찍어 각도·반복 횟수를 비교하는 검증이 아직 남아 있습니다.**
+- 웹 서버는 결과를 저장하지 않습니다 (DB·로그인 없음). `stability`, `personalization` 도 아직 연결되지 않았습니다.
 - 측면 촬영 스쿼트만 대상입니다. 정면·대각선·다른 운동은 아직 기준이 없습니다.
 - `stability` 의 협응 판정이 정상 스쿼트를 이탈로 잡을 수 있어 실제 영상 기준 조정이 필요합니다 (팀 논의 중).
 - `LLM_coaching/coach.py` 는 아직 개인화 결과(세트별 목표 범위)와 몸통 기울기(`trunk_angle`)를 사용하지 않습니다. 몸통 기울기의 '과도한 숙임' 기준도 미정입니다.
