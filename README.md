@@ -163,7 +163,7 @@ uvicorn server.main:app --reload       # http://127.0.0.1:8000 (화면), /docs (
 cd fitcue-data      && python test_pose_utils.py    # 7개  (각도·반복 감지, test_vectors.json 과 같은 기준)
 cd stability        && python test_stability.py     # 15개
 cd personalization  && python test_autoreg.py       # 82개
-python -m server.test_server                        # 130개 (저장소 루트에서)
+python -m server.test_server                        # 140개 (저장소 루트에서)
 node server/test_core.mjs                           # 실시간 화면의 JS 계산이 Python 과 같은지 (기준값은 pose_utils.py 에서 읽음, python 도 필요)
 ```
 
