@@ -139,7 +139,7 @@ uvicorn server.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile key.pem --ssl-c
 ## 테스트
 
 ```bash
-python -m server.test_server        # 140개 (저장소 루트에서). MediaPipe 없이 가짜 분석기로 동작, httpx 필요. JS 에 기준값이 복사되어 있지 않은지도 검사
+python -m server.test_server        # 143개 (저장소 루트에서). MediaPipe 없이 가짜 분석기로 동작, httpx 필요. JS 에 기준값이 복사되어 있지 않은지도 검사
 node server/test_core.mjs           # Node.js 와 python 필요. JS 이식(fitcue_core.js)이 pose_utils.py 의 기준값으로 fitcue-data/test_vectors.json 과 같은 값을 내는지, test_vectors.json 이 최신 기준값으로 만들어졌는지
 ```
 
@@ -172,7 +172,7 @@ node server/test_core.mjs           # Node.js 와 python 필요. JS 이식(fitcu
 - **통증:** 화면의 통증 입력(0~10)을 개인화의 0/1/2 로 바꿔 넣습니다. 입력이 없으면 "통증 없음"으로 봅니다 (엔진은 통증 미입력이면 목표 증가를 막기 때문).
 - **영상 업로드:** 영상 안의 세트들을 차례로 평가해 "이 영상 기준 다음 세트 목표"를 리포트에 보여 줍니다.
 - **코칭 문구와의 관계:** 세션 요약을 합칠 때 목표 범위는 세트들의 합집합으로 둡니다 (`coach.py` 가 세션 전체에 목표 범위 하나만 쓰기 때문에, 세트마다 목표가 달라도 정상 동작을 잘못 지적하지 않게 하려는 것). `coach.py` 는 아직 `personalization` 항목을 읽지 않아서 코칭 문구에는 개인화 결과가 반영되지 않고, 화면의 "다음 세트 목표" 카드로만 보입니다 (연동 노트 #9~11).
-- **코칭 입력 변환 (임시):** 화면 판정이 한쪽 판정(목표 깊이 이하 = 달성)이라, 서버는 `coach.py` 에 요약 **사본**을 넘길 때 목표 범위를 `[깊이-30, 깊이]` 로, `in_range_reps` 를 "깊이 이하 횟수"로 바꿔 넘깁니다 (`personal.for_coach`). `coach.py` 는 수정하지 않았고, 이 변환 덕분에 코칭 문구가 화면과 같은 기준으로 나옵니다. `/api/coach` 로 직접 보내는 요약에는 적용하지 않습니다. `coach.py` 가 `reach_reps` 와 깊이 기준을 직접 쓰게 되면 이 변환을 제거합니다 (조건과 순서는 연동 노트 #12).
+- **코칭 입력 (목표 깊이):** `coach.py` 는 한쪽 판정(목표 깊이 이하 = 달성)을 쓰고 목표 깊이를 `target.target_depth_deg` 에서 읽습니다. 이 키가 없으면 `angle_range_deg` 의 위쪽 값을 깊이로 보는데, 서버는 `깊이 ± 5°` 범위를 쓰므로 5° 어긋납니다. 그래서 서버는 코칭에 요약 **사본**을 넘길 때 `target_depth_deg`(세트마다 목표가 다르면 가장 얕은 값)를 직접 넣습니다 (`personal.for_coach`). `/api/coach` 로 직접 보내는 요약은 이 키를 스스로 넣어야 같은 기준이 됩니다 (연동 노트 #12).
 
 ## 아직 연결하지 않은 것
 

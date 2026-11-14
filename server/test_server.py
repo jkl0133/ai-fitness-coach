@@ -13,6 +13,9 @@ from fastapi.testclient import TestClient
 
 import tempfile
 
+# 서버를 켜려고 같은 터미널에 설정해 둔 환경변수(접근 키, 호출 한도 등)가 테스트에 영향을 주지 않게 비운다
+for _k in ("FITCUE_API_KEY", "FITCUE_LLM_PER_HOUR", "FITCUE_MAX_UPLOAD_MB"):
+    os.environ.pop(_k, None)
 _tmpdb = tempfile.mkdtemp()
 os.environ["FITCUE_DB"] = os.path.join(_tmpdb, "test.db")      # 실제 data/fitcue.db 를 건드리지 않는다
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -168,11 +171,19 @@ check("old in_range_reps unchanged (two-sided)", e2["in_range_reps"] == e2["reps
 check("deep warning at >=30 deg deeper", e4["reach_reps"] == e4["reps"] and e4["deep_reps"] == e4["reps"], str(e4))
 e5 = dd(80)                                              # 정확히 30° 깊이(80°)는 아직 경고 아님
 check("warn only past 30 deg", e5["deep_reps"] == 0, str(e5))
-import personal as _pe
-cs = _pe.for_coach(dict(target=dict(angle_range_deg=[105, 115]), set_summary=[dict(set=1, reps=3, in_range_reps=0, reps_detail=[
-    dict(rep=1, min_knee=112.0), dict(rep=2, min_knee=100.0), dict(rep=3, min_knee=70.0)])]))
-check("coach copy: range = [depth-30, depth]", cs["target"]["angle_range_deg"] == [80, 110], str(cs["target"]))
-check("coach copy: in_range_reps = reach count (112 no, 100 yes, 70 yes)", cs["set_summary"][0]["in_range_reps"] == 2, str(cs["set_summary"][0]))
+from server import personal as _pe
+_det = [dict(rep=1, min_knee=112.0), dict(rep=2, min_knee=100.0), dict(rep=3, min_knee=70.0)]
+cs = _pe.for_coach(dict(target=dict(angle_range_deg=[105, 115]), set_summary=[dict(set=1, reps=3, in_range_reps=0, pose_confidence=0.9, reps_detail=_det)], events=[]))
+check("coach copy: explicit depth key (not range hi)", cs["target"]["target_depth_deg"] == 110, str(cs["target"]))
+check("coach copy: reach_reps filled (112 no, 100 yes, 70 yes)", cs["set_summary"][0]["reach_reps"] == 2, str(cs["set_summary"][0]))
+check("coach copy: range untouched", cs["target"]["angle_range_deg"] == [105, 115] and cs["set_summary"][0]["in_range_reps"] == 0)
+import coach as _co
+_an = _co.analyze(cs, {})
+check("coach reads depth 110, flags shallow rep 1 and deep rep 3", _an["target_depth_deg"] == 110 and any("깊이 부족: [1]" in f for f in _an["flags"]) and any("너무 깊게 앉음: [3]" in f for f in _an["flags"]), str(_an["flags"]))
+_cs2 = _pe.for_coach(dict(target=dict(angle_range_deg=[100, 110]), set_summary=[
+    dict(set=1, reps=1, target_angle_range_deg=[100, 110], reps_detail=[dict(rep=1, min_knee=100.0)]),
+    dict(set=2, reps=1, target_angle_range_deg=[104, 114], reps_detail=[dict(rep=1, min_knee=100.0)])]))
+check("coach copy: sets with different depth -> most lenient (shallowest) depth", _cs2["target"]["target_depth_deg"] == 109, str(_cs2["target"]))
 check("exercises depth default", next(e for e in ex.json() if e["id"] == "squat").get("target_depth") == 110)
 check("finish bad", c.post("/api/finish-session", json=dict(summaries=[])).status_code == 400)
 check("finish bad item", c.post("/api/finish-session", json=dict(summaries=[{"x": 1}])).status_code == 400)

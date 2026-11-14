@@ -208,21 +208,18 @@ def add_depth_fields(summary: dict) -> dict:
 
 
 def for_coach(summary: dict) -> dict:
-    """coach.py 에 넘길 사본.  coach.py 는 '목표 범위 [lo, hi] 안이 정상, 아래는 너무 깊음, 위는 깊이 부족'으로 지적하므로
-    범위를 [깊이-30, 깊이] 로 바꿔 준다 -> 지적 기준이 화면 판정(깊이 이하 = 달성, 30° 넘게 더 깊으면 경고)과 같아진다.
-    in_range_reps 는 화면의 '달성'과 같게 '깊이 이하' 횟수로 다시 센다.  coach.py 는 고치지 않았다 (이 변환은 서버가 하는 임시 처리)."""
+    """coach.py 에 넘길 요약 사본.  coach.py 는 한쪽 판정(목표 깊이 이하 = 달성, 30° 넘게 깊으면 '너무 깊게',
+    목표 깊이보다 얕으면 '깊이 부족')으로 바뀌었고, 목표 깊이는 target 의 `target_depth_deg` 키에서 읽는다.
+    키가 없으면 angle_range_deg 의 위쪽 값(hi)을 깊이로 쓰는데, 서버는 `깊이 ± 5°` 범위를 쓰므로 hi 가 깊이보다 5° 얕다 -> 키를 직접 넣는다.
+    세션 전체에 깊이 하나만 읽으므로 세트마다 목표가 다르면 가장 얕은(너그러운) 목표 깊이를 쓴다 (연동 노트 #11).
+    달성 횟수(reach_reps)는 coach.py 가 세트 요약의 값을 우선 쓰므로 비어 있으면 채운다."""
     out = copy.deepcopy(summary)
+    add_depth_fields(out)
     top = (out.get("target") or {}).get("angle_range_deg")
-    lows, highs = [], []
-    for e in out.get("set_summary") or []:
-        rng = e.get("target_angle_range_deg") or top
-        if not rng:
-            continue
-        d = depth_of(rng)
-        lo, hi = d - DEEP_MARGIN_DEG, d
-        mins = [r["min_knee"] for r in e.get("reps_detail") or [] if isinstance(r.get("min_knee"), (int, float))]
-        e["in_range_reps"] = int(sum(m <= d for m in mins))      # 달성 횟수 = 화면과 같은 기준 (깊이 이하, 더 깊어도 인정)
-        lows.append(lo); highs.append(hi)
-    if lows and isinstance(out.get("target"), dict):
-        out["target"]["angle_range_deg"] = [min(lows), max(highs)]
+    depths = [depth_of(e.get("target_angle_range_deg") or top)
+              for e in out.get("set_summary") or [] if (e.get("target_angle_range_deg") or top)]
+    if not depths and top:
+        depths = [depth_of(top)]
+    if depths and isinstance(out.get("target"), dict):
+        out["target"]["target_depth_deg"] = max(depths)
     return out
