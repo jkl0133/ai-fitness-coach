@@ -43,7 +43,7 @@ sys.path.insert(0, str(ROOT / "LLM_coaching"))
 import pose_utils as pu                       # noqa: E402  (기준값의 유일한 출처)
 from step5_session_summary import summarize  # noqa: E402
 from coach import generate_feedback          # noqa: E402
-from server import db, personal              # noqa: E402  (db: 기록 저장, personal: 다음 세트 목표)
+from server import db, personal, stab        # noqa: E402  (db: 기록 저장, personal: 다음 세트 목표, stab: 안정성)
 
 PROVIDERS = {"mock", "claude", "openai"}
 # 운동 종류.  지금 각도 계산·반복 횟수·코칭 기준은 스쿼트(무릎 각도)만 만들어져 있다.
@@ -178,6 +178,28 @@ def make_summary(df: pd.DataFrame, target, reps_per_set, exercise: str = "squat"
         raise HTTPException(422, f"요약을 만들 수 없습니다: {e}")
 
 
+def add_stability(summary: dict, df: pd.DataFrame, user, exercise: str) -> dict:
+    """세트 요약의 stability_score 를 사용자별 기준(stability/)으로 다시 계산해 넣는다.
+    로그인했으면 DB 의 사용자 프로필로 이어서 계산하고 갱신한다.  꺼져 있거나 실패하면 요약을 그대로 돌려준다."""
+    if not stab.enabled():
+        return summary
+    prof = None
+    if user:
+        try:
+            prof = db.get_stability(user["id"], exercise)
+        except Exception:
+            import traceback
+            traceback.print_exc()
+    out, new_prof = stab.apply(summary, df, prof, exercise)
+    if user and new_prof is not None:
+        try:
+            db.save_stability(user["id"], exercise, new_prof)
+        except Exception:                      # 저장 실패가 분석 결과를 막지 않게
+            import traceback
+            traceback.print_exc()
+    return out
+
+
 def make_feedback(summary: dict, ctx: dict, provider: str, ui_rule: bool = True) -> dict:
     """ui_rule=True: 화면과 같은 판정(목표 깊이 이하 = 달성, 30° 넘게 더 깊으면 경고)으로 coach.py 가 지적하도록 요약 사본을 바꿔 넘긴다."""
     try:
@@ -296,7 +318,7 @@ def analyze_video(
         raise HTTPException(422, "영상을 읽지 못했습니다. 아이폰 기본 형식(HEVC)이면 "
                                  "설정 > 카메라 > 포맷 > '호환성 우선'으로 다시 촬영해 보세요.")
 
-    summary = make_summary(df, target, reps_per_set, exercise)
+    summary = add_stability(make_summary(df, target, reps_per_set, exercise), df, user, exercise)
     return finish_upload(user, summary, make_feedback(summary, ctx, provider), exercise, provider, "upload", use_saved)
 
 
@@ -324,7 +346,7 @@ def analyze_csv(
         df = pd.read_csv(io.BytesIO(raw))
     except Exception:
         raise HTTPException(400, "CSV 를 읽을 수 없습니다 (비어 있거나 형식이 다릅니다).")
-    summary = make_summary(df, target, reps_per_set, exercise)
+    summary = add_stability(make_summary(df, target, reps_per_set, exercise), df, user, exercise)
     check_provider(provider, request)
     return finish_upload(user, summary, make_feedback(summary, ctx, provider), exercise, provider, "csv", use_saved)
 
@@ -371,7 +393,7 @@ def analyze_rows(req: RowsRequest, request: Request):
     target, reps_per_set = check_target(req.target_low, req.target_high), check_reps(req.reps_per_set)
     exercise = check_exercise(req.exercise)
     df = rows_to_df(req.rows)
-    summary = make_summary(df, target, reps_per_set, exercise)
+    summary = add_stability(make_summary(df, target, reps_per_set, exercise), df, user, exercise)
     check_provider(req.provider, request)
     out = finish_upload(user, summary, make_feedback(summary, req.context, req.provider), exercise, req.provider, "rows", req.use_saved)
     return dict(out, frames=int(len(df)), duration_s=float(df["time_s"].iloc[-1]))
@@ -477,6 +499,8 @@ def analyze_set(req: SetRequest, request: Request):
     if not sets or not sets[0].get("reps"):
         raise HTTPException(422, f"반복이 인식되지 않았습니다. 무릎각이 {pu.DOWN_TH:g}° 아래로 내려갔다가 "
                                  f"{pu.UP_TH:g}° 위로 올라오는 동작이 필요합니다. 전신이 보이는지 확인하고 세트를 다시 하세요.")
+    summary = add_stability(summary, df, user, exercise)      # 반복이 인식된 세트만 사용자 프로필에 반영한다
+    sets = summary.get("set_summary") or []                    # 점수가 바뀐 요약의 세트를 DB 에 저장한다
     saved = db.get_state(user["id"], exercise)[0] if (user and req.use_saved and not req.state) else None
     try:
         base = req.state or saved

@@ -48,6 +48,10 @@ CREATE TABLE IF NOT EXISTS personal_state(
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   exercise TEXT NOT NULL, state_json TEXT NOT NULL, updated_at TEXT NOT NULL,
   PRIMARY KEY(user_id, exercise));
+CREATE TABLE IF NOT EXISTS stability_profile(
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  exercise TEXT NOT NULL, profile_json TEXT NOT NULL, updated_at TEXT NOT NULL,
+  PRIMARY KEY(user_id, exercise));
 CREATE TABLE IF NOT EXISTS sessions(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -204,6 +208,21 @@ def save_state(user_id: int, exercise: str, state: dict):
         c.execute("INSERT INTO personal_state(user_id, exercise, state_json, updated_at) VALUES(?,?,?,?) "
                   "ON CONFLICT(user_id, exercise) DO UPDATE SET state_json=excluded.state_json, updated_at=excluded.updated_at",
                   (user_id, exercise, json.dumps(state, ensure_ascii=False, allow_nan=False), _now()))
+
+
+def get_stability(user_id: int, exercise: str):
+    """사용자별 안정성 프로필 (stability/ 의 stability_profile.json 과 같은 내용). 없으면 None."""
+    with conn() as c:
+        row = c.execute("SELECT profile_json FROM stability_profile WHERE user_id=? AND exercise=?",
+                        (user_id, exercise)).fetchone()
+    return json.loads(row["profile_json"]) if row else None
+
+
+def save_stability(user_id: int, exercise: str, profile: dict):
+    with conn() as c:
+        c.execute("INSERT INTO stability_profile(user_id, exercise, profile_json, updated_at) VALUES(?,?,?,?) "
+                  "ON CONFLICT(user_id, exercise) DO UPDATE SET profile_json=excluded.profile_json, updated_at=excluded.updated_at",
+                  (user_id, exercise, json.dumps(profile, ensure_ascii=False, allow_nan=False), _now()))
 
 
 def clear_state(user_id: int, exercise: str):

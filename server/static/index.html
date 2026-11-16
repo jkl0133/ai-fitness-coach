@@ -348,6 +348,14 @@ function renderFeedback(fb) {
     (alt ? `<p><b>대체 운동</b><br>${esc(typeof alt === "string" ? alt : JSON.stringify(alt))}</p>` : "") +
     `<p style="margin:8px 0 0"><b>${esc(fb.encouragement)}</b></p></div>`;
 }
+function stabNote(sets) {
+  let c = 0, t = 0;
+  for (const s of sets) { const d = s.stability_detail || {}; c += (d.coordination_reps || []).length; t += (d.tremor_pause_reps || []).length; }
+  const bits = [];
+  if (c) bits.push(`상체를 많이 숙인 것으로 보이는 ${c}회`);
+  if (t) bits.push(`흔들리거나 멈춘 ${t}회`);
+  return bits.length ? `<div class="note" style="margin:8px 0 0">안정성: ${bits.join(" · ")}이 있었어요.</div>` : "";
+}
 function showReport(data, meta = {}) {
   const sum = data.summary || {}, sets = Array.isArray(sum.set_summary) ? sum.set_summary : [];
   const st = lastSettings || { lo: 100, hi: 110 };
@@ -365,6 +373,7 @@ function showReport(data, meta = {}) {
     `${tile("가장 깊은 무릎 각도", mins.length ? Math.round(Math.min(...mins)) : "-", "°")}${tile("동작 안정성", stab.length ? Math.round(stab.reduce((a, b) => a + b, 0) / stab.length) : "-", stab.length ? "점" : "")}</div>` +
     (reps.length > 1 ? `<div class="card"><h2>반복별 최저 무릎 각도</h2>${chartSvg(reps)}<p class="note">초록 띠(목표 깊이 이하)에 점이 들어오면 달성이에요. 주황 띠는 목표보다 ${DEEP}° 넘게 깊은 구간으로, 경고만 표시하고 달성으로 셉니다.</p></div>` : "") +
     (deep ? `<div class="err" style="margin:8px 0">⚠ 목표보다 ${DEEP}° 넘게 깊게 앉은 횟수: ${deep}회. 무릎에 부담이 갈 수 있으니 깊이를 조절해 보세요.</div>` : "") +
+    stabNote(sets) +
     nextTargetCard(P, meta.liveReps == null, meta.saved ?? data.saved) +
     (meta.pain ? `<div class="card"><h2>입력한 통증/불편</h2><p style="margin:0">${esc(meta.pain.area)} · ${meta.pain.level_0_10}/10 (${meta.painCount}회 입력, 가장 강한 값을 코칭에 전달)</p></div>` : "") +
     renderFeedback(data.feedback || {}) +
@@ -681,6 +690,7 @@ function showRest(summary, dec) {
     <div class="nextbox">` + (nextRange ? `<small>다음 세트 목표</small><b>${depthOf(nextRange)}° 이하</b>` : `<b style="color:#fca5a5">운동 중단 권장</b>`) + `</div>
     <p style="margin:0">${esc(dec.message)}</p>` +
     (e.deep_reps ? `<div class="err" style="margin:8px 0 0">⚠ 목표보다 ${DEEP}° 넘게 깊게 앉은 횟수 ${e.deep_reps}회 — 무릎에 부담이 갈 수 있어요.</div>` : "") +
+    stabNote([e]) +
     (nextRange ? `<button class="btn g" id="bNext">다음 세트 시작 (5초 뒤)</button>` : "") + `<button class="btn" id="bFinish">운동 끝내고 리포트 보기</button>`;
   $("rest").hidden = false; $("bRec").hidden = true; $("bStop").hidden = true;
   $("rest").scrollIntoView({ behavior: "smooth", block: "start" });

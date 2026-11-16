@@ -20,7 +20,7 @@ _tmpdb = tempfile.mkdtemp()
 os.environ["FITCUE_DB"] = os.path.join(_tmpdb, "test.db")      # 실제 data/fitcue.db 를 건드리지 않는다
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from server import main  # noqa: E402
-from server import db  # noqa: E402
+from server import db, stab  # noqa: E402
 
 c = TestClient(main.app, raise_server_exceptions=False)
 ROOT = Path(__file__).resolve().parent.parent
@@ -359,6 +359,46 @@ ths = [threading.Thread(target=lambda: out.append(vid().status_code)) for _ in r
 [t.join() for t in ths]
 check("busy -> 503", sorted(out) == [200, 503], str(out))
 main.BUSY_WAIT_S = 120
+
+# ---- 안정성(stability/) 연결: 사용자별 기준으로 세트 점수를 다시 계산해 stability_score 자리에 넣는다
+def bad_rows(min_knee):                                    # 고관절을 집단 협응선보다 훨씬 더 접는 동작 (굿모닝 스쿼트처럼 상체를 과하게 숙임)
+    rr = set_rows(min_knee)
+    for x in rr:
+        x["hip"] = x["knee"] - 45
+    return rr
+
+
+r = c.post("/api/analyze-set", json=dict(rows=set_rows(105), target_low=105, target_high=115))
+e = r.json()["summary"]["set_summary"][0]
+check("stability: normal set is stable", r.status_code == 200 and e["stability_score"] >= 85 and e["stability_detail"]["coordination_reps"] == [], str(e.get("stability_detail")))
+check("stability: step5 score kept", "stability_score_step5" in e and r.json()["summary"]["stability"]["angles_used"] is True)
+r = c.post("/api/analyze-set", json=dict(rows=bad_rows(105), target_low=105, target_high=115))
+e = r.json()["summary"]["set_summary"][0]
+check("stability: coordination deviation lowers score", len(e["stability_detail"]["coordination_reps"]) == e["reps"] and e["stability_score"] < 30, str(e.get("stability_detail")))
+pd_ = r.json()["personalization"]
+check("stability: low score reaches the engine", pd_["decision"] != "progress" and "severe_instability" in str(pd_.get("flags")) + str(pd_.get("code")), str(pd_)[:200])
+tt = stab.totals(r.json()["summary"])
+check("stability: totals", tt["coordination_reps"] == e["reps"], str(tt))
+
+_ST = sign(name="안정성사용자", pin="1234").json()["token"]
+_HS = {"Authorization": "Bearer " + _ST}
+_uid = db.user_by_token(_ST)["id"]
+check("stability: no profile before first set", db.get_stability(_uid, "squat") is None)
+for mk in (105, 104):
+    c.post("/api/analyze-set", json=dict(rows=set_rows(mk), target_low=105, target_high=115), headers=_HS)
+_pf = db.get_stability(_uid, "squat")
+check("stability: profile saved and updated per set", _pf is not None and _pf["sessions"] == 2 and _pf["user_id"] == "web", str(_pf)[:200])
+check("stability: other user has no profile", db.get_stability(_uid + 1000, "squat") is None)
+r = c.post("/api/analyze-set", json=dict(rows=set_rows(105), target_low=105, target_high=115))     # 로그인 안 함
+check("stability: anonymous works (population profile)", r.status_code == 200 and r.json()["summary"]["set_summary"][0]["stability_score"] is not None)
+check("stability: anonymous does not touch other profiles", db.get_stability(_uid, "squat")["sessions"] == 2)
+os.environ["FITCUE_STABILITY"] = "off"
+r = c.post("/api/analyze-set", json=dict(rows=bad_rows(105), target_low=105, target_high=115), headers=_HS)
+e = r.json()["summary"]["set_summary"][0]
+check("stability: switch off -> step5 score kept", "stability" not in r.json()["summary"] and "stability_score_step5" not in e and e["stability_score"] is not None, str(e)[:160])
+check("stability: switch off -> profile untouched", db.get_stability(_uid, "squat")["sessions"] == 2)
+del os.environ["FITCUE_STABILITY"]
+check("stability: profile deleted with account", c.delete("/api/me", headers=_HS).status_code == 200 and db.get_stability(_uid, "squat") is None)
 
 # ---- 예전에 만든 DB 파일(reach_reps/deep_reps 열 없음)도 그대로 열린다
 import sqlite3

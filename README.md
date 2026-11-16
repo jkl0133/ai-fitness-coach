@@ -8,7 +8,7 @@
 영상 ─► fitcue-data ─► stability ─► personalization ─► LLM_coaching ─► 코칭 문장
         (각도·횟수·요약)  (안정성 점수)  (목표 ROM 조정)     (규칙 + LLM)
 
-웹 서버(server/): 영상 업로드 또는 폰 실시간 촬영 ─► fitcue-data ─► LLM_coaching   (stability·personalization 은 아직 미연결)
+웹 서버(server/): 영상 업로드 또는 폰 실시간 촬영 ─► fitcue-data ─► LLM_coaching   (stability·personalization 은 서버에서 연결됨)
 ```
 
 ## 폴더 구성
@@ -163,7 +163,7 @@ uvicorn server.main:app --reload       # http://127.0.0.1:8000 (화면), /docs (
 cd fitcue-data      && python test_pose_utils.py    # 7개  (각도·반복 감지, test_vectors.json 과 같은 기준)
 cd stability        && python test_stability.py     # 15개
 cd personalization  && python test_autoreg.py       # 82개
-python -m server.test_server                        # 143개 (저장소 루트에서)
+python -m server.test_server                        # 156개 (저장소 루트에서)
 node server/test_core.mjs                           # 실시간 화면의 JS 계산이 Python 과 같은지 (기준값은 pose_utils.py 에서 읽음, python 도 필요)
 ```
 
@@ -171,7 +171,7 @@ node server/test_core.mjs                           # 실시간 화면의 JS 계
 
 - `step2_angle.py` 는 **영상 파일만** 입력으로 받습니다 (PC 카메라 직접 입력 없음). 카메라 촬영은 웹 서버(`server/`) 첫 화면의 "영상 업로드(촬영 후 업로드)"와 "실시간 촬영"으로 합니다.
 - 폰 실시간 촬영 분석은 브라우저용 MediaPipe 를 쓰므로 Python(0.10.14)과 랜드마크 값이 조금 다를 수 있습니다. **같은 동작을 PC(step2)와 폰으로 각각 찍어 각도·반복 횟수를 비교하는 검증이 아직 남아 있습니다.**
-- 웹 서버는 이름 + PIN 으로 로그인한 사용자의 기록·개인화 목표를 SQLite(`data/fitcue.db`)에 저장합니다 (로그인하지 않으면 저장 안 함). `stability` 는 아직 연결되지 않았고, `personalization` 은 서버에 연결되어 세트가 끝날 때 다음 세트 목표를 계산하지만 `coach.py` 의 코칭 문구에는 아직 반영되지 않습니다. 저장 위치·보관 방식은 팀 협의가 필요합니다.
+- 웹 서버는 이름 + PIN 으로 로그인한 사용자의 기록·개인화 목표를 SQLite(`data/fitcue.db`)에 저장합니다 (로그인하지 않으면 저장 안 함). `stability` 는 서버에서 세트 점수를 사용자별 기준으로 다시 계산하도록 연결되어 있고(`FITCUE_STABILITY=off` 로 끔, 로그인 사용자의 프로필은 DB 에 저장), `personalization` 은 서버에 연결되어 세트가 끝날 때 다음 세트 목표를 계산하지만 `coach.py` 의 코칭 문구에는 아직 반영되지 않습니다. 저장 위치·보관 방식은 팀 협의가 필요합니다.
 - 측면 촬영 스쿼트만 대상입니다. 운동 선택 화면에 런지·데드리프트·푸시업이 "준비 중"으로 보이지만, 각도 정의·기준값·코칭 규칙이 없어 선택할 수 없습니다. 정면·대각선 촬영도 아직 기준이 없습니다.
 - `stability` 의 협응 판정이 정상 스쿼트를 이탈로 잡을 수 있어 실제 영상 기준 조정이 필요합니다 (팀 논의 중).
 - `LLM_coaching/coach.py` 는 아직 개인화 결과(세트별 목표 범위)와 몸통 기울기(`trunk_angle`)를 사용하지 않습니다. 몸통 기울기의 '과도한 숙임' 기준도 미정입니다.

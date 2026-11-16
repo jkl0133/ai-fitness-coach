@@ -130,6 +130,7 @@ uvicorn server.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile key.pem --ssl-c
 | `FITCUE_API_KEY` | 없음 | 설정하면 `/api/*` 호출에 `X-API-Key` 헤더가 필요(웹 화면은 "접근 키" 칸). **외부에 열 때는 반드시 설정** — 없으면 주소를 아는 누구나 분석 API 와 LLM 비용을 쓸 수 있음. PowerShell: `$env:FITCUE_API_KEY = "값"` (서버를 켜는 창에서, 서버 시작 전에) |
 | `FITCUE_LLM_PER_HOUR` | 30 | 같은 주소에서 `claude`/`openai` 를 부를 수 있는 시간당 횟수 (`mock` 은 제한 없음) |
 | `FITCUE_MAX_UPLOAD_MB` | 300 | 영상 업로드 상한 |
+| `FITCUE_STABILITY` | 켬 | `0`/`off`/`false`/`no` 이면 `stability/` 연결을 끄고 step5 의 임시 안정성 점수를 그대로 씀 (아래 "안정성 연결") |
 | `FITCUE_DB` | `data/fitcue.db` | 기록 저장 SQLite 파일 위치 (아래 "기록 저장") |
 
 - 영상 분석은 **한 번에 하나**만 처리합니다. 동시에 오면 뒤 요청은 최대 120초 기다린 뒤 503 을 받습니다. 분석 중에도 다른 API(상태 확인, CSV 분석 등)는 막히지 않습니다.
@@ -139,7 +140,7 @@ uvicorn server.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile key.pem --ssl-c
 ## 테스트
 
 ```bash
-python -m server.test_server        # 143개 (저장소 루트에서). MediaPipe 없이 가짜 분석기로 동작, httpx 필요. JS 에 기준값이 복사되어 있지 않은지도 검사
+python -m server.test_server        # 156개 (저장소 루트에서). MediaPipe 없이 가짜 분석기로 동작, httpx 필요. JS 에 기준값이 복사되어 있지 않은지도 검사
 node server/test_core.mjs           # Node.js 와 python 필요. JS 이식(fitcue_core.js)이 pose_utils.py 의 기준값으로 fitcue-data/test_vectors.json 과 같은 값을 내는지, test_vectors.json 이 최신 기준값으로 만들어졌는지
 ```
 
@@ -174,8 +175,18 @@ node server/test_core.mjs           # Node.js 와 python 필요. JS 이식(fitcu
 - **코칭 문구와의 관계:** 세션 요약을 합칠 때 목표 범위는 세트들의 합집합으로 둡니다 (`coach.py` 가 세션 전체에 목표 범위 하나만 쓰기 때문에, 세트마다 목표가 달라도 정상 동작을 잘못 지적하지 않게 하려는 것). `coach.py` 는 아직 `personalization` 항목을 읽지 않아서 코칭 문구에는 개인화 결과가 반영되지 않고, 화면의 "다음 세트 목표" 카드로만 보입니다 (연동 노트 #9~11).
 - **코칭 입력 (목표 깊이):** `coach.py` 는 한쪽 판정(목표 깊이 이하 = 달성)을 쓰고 목표 깊이를 `target.target_depth_deg` 에서 읽습니다. 이 키가 없으면 `angle_range_deg` 의 위쪽 값을 깊이로 보는데, 서버는 `깊이 ± 5°` 범위를 쓰므로 5° 어긋납니다. 그래서 서버는 코칭에 요약 **사본**을 넘길 때 `target_depth_deg`(세트마다 목표가 다르면 가장 얕은 값)를 직접 넣습니다 (`personal.for_coach`). `/api/coach` 로 직접 보내는 요약은 이 키를 스스로 넣어야 같은 기준이 됩니다 (연동 노트 #12).
 
+## 안정성 연결 (`stability/`)
+
+`server/stab.py` 가 `stability/` 폴더를 **수정 없이 import** 해서 씁니다. 세트 요약을 만든 뒤 프레임별 무릎·고관절 각도와 사용자 프로필로 `process_session()` 을 불러, 각 세트의 `stability_score` 를 **사용자별 기준**으로 다시 계산해 같은 자리에 넣습니다. step5 의 원래 점수는 `stability_score_step5`, 세부 내용은 `stability_detail`(협응 이탈·흔들림/멈춤 회차, 깊이 재현성, 떨림)에 남습니다. 개인화 엔진이 이 점수를 읽으므로 다음 세트 목표에 영향을 줍니다.
+
+- 로그인 사용자: 사용자·운동별 프로필을 DB(`stability_profile` 표)에 저장하고 세트마다 갱신합니다. 계정을 삭제하면 함께 지워집니다.
+- 로그인하지 않으면 매번 집단 기준(새 프로필)으로 계산하고 저장하지 않습니다.
+- 실시간 촬영은 세트마다 한 번씩 호출되므로 프로필의 `sessions` 가 세트 수만큼 늘어납니다 (근사).
+- 고관절 각도가 없으면 협응·세트 떨림 없이 흔들림·재현성만 반영합니다. 계산이 실패해도 분석은 막지 않고 step5 점수를 씁니다.
+- **주의:** 협응 판정이 정상 스쿼트를 이탈로 잡으면 점수가 30 미만이 되어 개인화가 목표를 바로 낮출 수 있습니다 (연동 노트 #4). 실제 영상으로 확인이 필요하며, 문제가 있으면 `FITCUE_STABILITY=off` 로 끌 수 있습니다.
+
 ## 아직 연결하지 않은 것
 
-- `stability/` 는 이 파이프라인에 들어 있지 않습니다. 개인화는 연결됐지만 `coach.py` 가 그 결과를 읽지 않습니다.
+- 개인화 결과(`personalization`)는 `coach.py` 가 아직 읽지 않습니다.
 - 기록 저장은 로그인한 사용자에게만 됩니다. 웹 서버는 한 대의 컴퓨터에서 SQLite 파일 하나를 쓰는 구조라 여러 서버로 나누거나 클라우드로 옮길 때는 저장 방식을 다시 정해야 합니다.
 - 실제 폰·실제 MediaPipe 로 영상 업로드 분석과 실시간 촬영 분석을 돌려 보는 검증은 팀 환경에서 한 번 해야 합니다 (개발 환경에서는 가짜 카메라·가짜 포즈 모델로 화면 흐름만 확인).
