@@ -1,0 +1,7 @@
+# FitCue web server only. Installed together with everything else by the root requirements.txt.
+# (mediapipe, opencv, numpy, pandas, anthropic ... come from fitcue-data/ and LLM_coaching/)
+fastapi
+uvicorn[standard]
+python-multipart
+# only for server/test_server.py
+httpx

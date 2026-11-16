@@ -98,6 +98,7 @@ LLM 자료 3장 스키마 초안에 우리 파트 필드를 더한 형태다.
 |---|---|---|
 | `set_summary[].reps` | 세트의 반복 횟수 | 확정 가능 |
 | `set_summary[].in_range_reps` | 회차별 최저 무릎각이 목표 범위에 든 횟수 | 목표 범위는 자가조정 파트에서 입력 |
+| `set_summary[].reach_reps` | 회차별 최저 무릎각이 **목표 깊이(목표 범위의 가운데) 이하**인 횟수. 더 깊이 앉아도 인정 (한쪽 판정, 개인화 엔진과 같은 기준) | 신규. `in_range_reps`(양쪽 판정)는 그대로 둠. coach.py 는 2026-11-14 부터 이 필드를 우선 사용(없으면 `reps_detail` 로 계산). `in_range_reps` 는 팀이 정리 시점을 정함 |
 | `set_summary[].knee_angle {avg,min,max}` | **회차별 최저 무릎각(바닥 지점)들**의 평균·최소·최대 | LLM 자료 예시와 맞춘 해석. 확인 필요 |
 | `set_summary[].hip_angle {avg}` | 회차별 바닥 지점 고관절 각도 평균 | 확인 필요 |
 | `set_summary[].stability_score` | 안정성 점수 0~100 (흔들림·멈춤 회차 비율, 떨림으로 감점) | **임시 공식**, 자가조정 파트와 합의 필요 |

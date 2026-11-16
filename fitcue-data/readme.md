@@ -24,9 +24,9 @@ pip install -r requirements.txt
 | `step2_angle.py` | 무릎·고관절·발목·몸통 기울기 계산 및 화면 표시. `--video`로 영상 지정, 영상 여러 개를 한 번에 처리 가능 | 영상 | `angles.csv` (또는 `--out` 경로, 여러 개면 `stability/<영상이름>.csv`) |
 | `step3_analyze.py` | 각도 그래프, 반복 횟수 카운트, 회차별 ROM | `angles.csv` | `angles_plot.png`, `rep_summary.csv` |
 | `step4_stability.py` | 조건별(조명·거리·각도) 안정성 비교 | `stability/*.csv` 또는 `angles.csv` | `stability_summary.csv` |
-| `step5_session_summary.py` | 프레임별 각도 → **세션 요약 JSON**(반복 수, 회차별 최저각 `reps_detail`, 각도 통계(무릎·고관절·몸통 기울기 `trunk_angle`), 흔들림·멈춤 이벤트, 안정성 점수, 세트별 Pose 신뢰도). `--target 100 110`, `--reps-per-set 10` 옵션 | `angles.csv` | `session_summary.json` |
-| `PORTING_SPEC.md` | 폰 앱으로 이식하기 위한 **언어 무관 명세서** (공식, 기준값, 확인 필요 항목) | – | – |
-| `gen_test_vectors.py` | `pose_utils.py` 결과로 이식 검증용 기준 값 생성 | – | `test_vectors.json` |
+| `step5_session_summary.py` | 프레임별 각도 → **세션 요약 JSON**(반복 수, 회차별 최저각 `reps_detail`, 각도 통계(무릎·고관절·몸통 기울기 `trunk_angle`), 흔들림·멈춤 이벤트, 안정성 점수, 세트별 Pose 신뢰도). `--target 100 110`, `--reps-per-set 10` 옵션. 계산 부분은 `summarize(df, ...)` 함수로 분리되어 있어 웹 서버(`server/`)도 이 함수를 가져다 씀 (CLI 출력은 동일) | `angles.csv` | `session_summary.json` |
+| `PORTING_SPEC.md` | 폰 앱으로 이식하기 위한 **언어 무관 명세서** (공식, 기준값, 확인 필요 항목). 웹용 JS 이식본은 `../server/static/fitcue_core.js` | – | – |
+| `gen_test_vectors.py` | `pose_utils.py` 결과로 이식 검증용 기준 값 생성. JS 이식본은 `node ../server/test_core.mjs` 로 이 값과 비교 | – | `test_vectors.json` |
 
 ## 실행 순서
 
@@ -98,8 +98,19 @@ stability/
 |---|---|---|---|
 | `SOURCE` | step2 | `squat_sample.mp4` | `--video`를 주지 않았을 때 쓰는 입력 영상 |
 | `VIS` | step2 | 0.5 | 가시성 기준 |
-| `DOWN_TH` / `UP_TH` | `pose_utils.py` (step3, step4, step5 가 import) | 130 / 160 | 반복 카운트 기준 (무릎 내각). 바꿀 때는 pose_utils.py 한 곳만 수정 |
+| `DOWN_TH` / `UP_TH` | `pose_utils.py` (step3, step4, step5 가 import) | 130 / 160 | 반복 카운트 기준 (무릎 내각). **`pose_utils.py` 한 곳만 수정.** 웹 실시간 화면(JS)은 서버가 `/api/pose-config` 로 이 값을 내려줘서 자동으로 따라옴. 바꾼 뒤에는 `python gen_test_vectors.py` 로 `test_vectors.json` 재생성 → `node ../server/test_core.mjs` 로 확인 |
 | `FPS` | step3 | 30 | 영상 fps (시간 축에만 영향) |
+
+## 웹 서버·앱에서 가져다 쓰는 부분
+
+`../server/` 는 이 폴더의 코드를 수정 없이 import 합니다.
+
+| 함수 | 파일 | 용도 |
+|---|---|---|
+| `process_video(source, out_csv, show=True)` | `step2_angle.py` | 영상 1개 → 프레임별 각도 CSV 저장, DataFrame 반환 (영상을 못 열면 `None`). 서버에서는 `show=False` |
+| `summarize(df, target=None, reps_per_set=0, ...)` | `step5_session_summary.py` | 각도 DataFrame → 세션 요약 dict |
+
+폰에서 **촬영하며 실시간으로 분석**하는 화면(웹 서버 첫 화면의 "실시간 촬영")은 이 폴더의 `pose_utils.py` 를 JS 로 옮긴 코드를 씁니다. 자세한 사용법은 `../server/README.md` 를 보세요.
 
 ## 주의사항
 
@@ -112,4 +123,4 @@ stability/
 - 조명·거리·각도별 안정성 테스트
 - 뒤꿈치 들림·앞뒤 흔들림 지표 (어깨–엉덩이 길이로 정규화)
 - 운동 5종별 기준 ROM 정리
-- 스마트폰 카메라 연동
+- 스마트폰 카메라 연동: 웹 첫 화면의 "실시간 촬영"으로 1차 구현됨 (`../server/README.md`). PC 와 폰에서 같은 동작을 찍어 각도·반복 횟수를 비교하는 검증, 앱(Flutter) 연동은 남아 있음

@@ -5,7 +5,12 @@ __pycache__/
 
 .env
 
+data/
+.db
+
 venv/
 .venv/
 env/
 ENV/
+cert.pem
+key.pem

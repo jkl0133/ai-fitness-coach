@@ -34,6 +34,7 @@ except ImportError:
 PAIN_STOP_LEVEL = 4        # 통증 0~10 중 이 값 이상이면 중단 안내 (LLM 호출 안 함)
 MIN_POSE_CONFIDENCE = 0.6  # 이보다 낮은 세트는 자세 판단에서 제외 (PORTING_SPEC 9장의 가정값과 동일)
 FATIGUE_DEG = 8.0          # 세트 안에서 뒤 2회 평균 최저각이 앞 2회보다 이만큼 커지면(덜 앉으면) 피로 패턴
+TOO_DEEP_MARGIN = 30.0     # 최저 무릎각이 '목표 깊이 - 이 값'보다 작으면(30° 넘게 깊으면) '너무 깊게' 경고
 
 
 # ---------------------------------------------------------------------------
@@ -57,9 +58,34 @@ def safety_check(ctx: dict) -> dict | None:
 # ---------------------------------------------------------------------------
 # [2]+[3] step5 요약 → 분석 결과
 # ---------------------------------------------------------------------------
+DEPTH_KEYS = ("depth_deg", "target_depth_deg", "knee_depth_deg", "angle_deg")
+
+
+def get_target_depth(summary: dict) -> float | None:
+    """목표 깊이(무릎 내각, 도). 최저 무릎각이 이 값 이하면 달성.
+    새 형식: target 에 값 하나 / 이전 형식: angle_range_deg [lo, hi] 이면 hi 를 목표 깊이로 사용."""
+    t = summary.get("target")
+    if isinstance(t, (int, float)):
+        return float(t)
+    t = t or {}
+    for k in DEPTH_KEYS:
+        if t.get(k) is not None:
+            return float(t[k])
+    rng = t.get("angle_range_deg")
+    return float(rng[1]) if rng else None
+
+
+def get_reach_reps(s: dict, depth: float | None) -> int | None:
+    """세트의 목표 깊이 달성 횟수. step5 의 reach_reps 를 우선 쓰고, 없으면 reps_detail 로 계산."""
+    if s.get("reach_reps") is not None:
+        return s["reach_reps"]
+    if depth is None:
+        return None
+    return sum(1 for r in s.get("reps_detail", []) if r["min_knee"] <= depth)
+
+
 def analyze(summary: dict, ctx: dict) -> dict:
-    target = (summary.get("target") or {}).get("angle_range_deg")
-    lo, hi = target if target else (None, None)
+    depth = get_target_depth(summary)
 
     sets = summary.get("set_summary", [])
     used = [s for s in sets if (s.get("pose_confidence") or 0) >= MIN_POSE_CONFIDENCE and s.get("reps")]
@@ -83,34 +109,42 @@ def analyze(summary: dict, ctx: dict) -> dict:
         flags.append(f"흔들림(tremor): {tremor}회차")
     if pause:
         flags.append(f"중간 멈춤(pause): {pause}회차")
-    # (b) 목표 범위 이탈 (내각: 클수록 얕음)
-    if lo is not None:
-        too_deep = [rep for _, rep, m in rep_mins if m < lo]
-        too_shallow = [rep for _, rep, m in rep_mins if m > hi]
+    # (b) 목표 깊이 기준 (내각: 클수록 얕음)
+    #     - 깊이 부족: 최저각 > 목표 깊이
+    #     - 너무 깊게: 최저각 < 목표 깊이 - 30° (횟수는 달성으로 세고 경고만)
+    if depth is not None:
+        deep_limit = depth - TOO_DEEP_MARGIN
+        too_deep = [rep for _, rep, m in rep_mins if m < deep_limit]
+        too_shallow = [rep for _, rep, m in rep_mins if m > depth]
         if too_deep:
-            flags.append(f"목표보다 깊게 앉음: {too_deep}회차 (최저각 < {lo}°)")
+            flags.append(f"너무 깊게 앉음: {too_deep}회차 (최저각 < {deep_limit:g}°, 목표 깊이보다 {TOO_DEEP_MARGIN:g}° 초과)")
         if too_shallow:
-            flags.append(f"깊이 부족: {too_shallow}회차 (최저각 > {hi}°)")
+            flags.append(f"깊이 부족: {too_shallow}회차 (최저각 > 목표 깊이 {depth:g}°)")
 
     total = sum(s["reps"] for s in used)
-    in_range = sum(s.get("in_range_reps", 0) for s in used)
+    per_set_reach = {s["set"]: get_reach_reps(s, depth) for s in used}
+    reach = sum(v or 0 for v in per_set_reach.values())
     history = ctx.get("history", [])
-    rate = round(in_range / total, 2) if total and lo is not None else None
+    rate = round(reach / total, 2) if total and depth is not None else None
+    prev = history[-1] if history else {}
+    prev_rate = prev.get("reach_rate", prev.get("in_range_rate"))  # 예전 기록(in_range_rate)도 읽음
     mins = [m for *_, m in rep_mins]
     return {
         "exercise": summary.get("exercise"),
         "angle_definition": "내각(서 있으면 180°, 작을수록 깊게 앉음)",
-        "target_knee_range_deg": target,
+        "target_depth_deg": depth,
+        "too_deep_limit_deg": depth - TOO_DEEP_MARGIN if depth is not None else None,
         "total_reps": total,
-        "in_range_rate": rate,
+        "reach_reps": reach if depth is not None else None,
+        "reach_rate": rate,
         "knee_min_avg_deg": round(sum(mins) / len(mins), 1) if mins else None,
-        "per_set": [{"set": s["set"], "reps": s["reps"], "in_range_reps": s.get("in_range_reps"),
+        "per_set": [{"set": s["set"], "reps": s["reps"], "reach_reps": per_set_reach[s["set"]],
                      "stability_score": s.get("stability_score")} for s in used],
         "skipped_sets_low_confidence": skipped,
         "flags": flags,
         "trend": {"previous": history,
-                  "in_range_rate_change": round(rate - history[-1]["in_range_rate"], 2)
-                  if history and rate is not None else None},
+                  "reach_rate_change": round(rate - prev_rate, 2)
+                  if rate is not None and prev_rate is not None else None},
     }
 
 
@@ -173,7 +207,7 @@ def call_mock(analysis: dict) -> str:
         "피로": ("세트 후반 자세 무너짐", "앉는 깊이가 얕아지기 시작하면 세트를 끊고 30초 쉬세요"),
         "흔들림": ("내려갈 때 흔들림", "속도를 늦춰 3초 동안 천천히 내려가세요"),
         "중간 멈춤": ("동작 중간에 멈춤", "한 번에 끝까지 내려갔다가 바로 올라오세요"),
-        "목표보다 깊게": ("너무 깊게 앉음", "목표 깊이에서 멈추고 올라오세요"),
+        "너무 깊게": ("너무 깊게 앉음", "목표 깊이까지만 내려간 뒤 바로 올라오세요"),
         "깊이 부족": ("앉는 깊이 부족", "의자에 앉듯 엉덩이를 조금 더 뒤로 빼며 내려가세요"),
     }
     corrections = []
@@ -181,11 +215,11 @@ def call_mock(analysis: dict) -> str:
         for key, (issue, cue) in cues.items():
             if f.startswith(key) and len(corrections) < 2:
                 corrections.append({"issue": issue, "cue": cue, "evidence": f})
-    rate = analysis["in_range_rate"]
+    rate = analysis["reach_rate"]
     return json.dumps({
-        "summary": f"{analysis['total_reps']}회 중 목표 범위 달성률 {int(rate * 100)}%" if rate is not None
+        "summary": f"{analysis['total_reps']}회 중 목표 깊이 달성률 {int(rate * 100)}%" if rate is not None
                    else f"{analysis['total_reps']}회 완료",
-        "good_points": ["첫 세트 초반에는 목표 범위 안에서 안정적으로 내려갔어요"],
+        "good_points": ["첫 세트 초반에는 목표 깊이까지 안정적으로 내려갔어요"],
         "corrections": corrections,
         "next_session": "5회 x 2세트, 세트 사이 30초 휴식",
         "alternative_exercise": None,
