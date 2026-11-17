@@ -28,6 +28,80 @@ LANDMARKS = {
     "right": dict(shoulder=12, hip=24, knee=26, ankle=28, toe=32),
 }
 
+# 발 위치 열 (런지의 앞발 안정성·보폭·복귀 안정성용).  좌표는 모두 '영상 높이 = 1' 단위(가로·세로 같은 축척)이고
+# 양쪽 발목·뒤꿈치를 따로 적는다 (앞발은 어느 쪽인지 서버에서 고른다).  torso = 선택한 쪽 어깨~엉덩이 거리 (몸 크기 기준)
+HEEL = dict(left=29, right=30)
+ANKLE = dict(left=27, right=28)
+FOOT_COLS = ["lknee", "rknee", "torso", "hip_x", "nose_x", "lank_x", "lank_y", "rank_x", "rank_y", "lheel_y", "rheel_y",
+             "vis_lank", "vis_rank", "vis_lheel", "vis_rheel"]
+
+
+def foot_features(xy, vis, side, w, h):
+    """한 프레임의 발 위치 열 딕셔너리.  xy: 정규화 좌표 (x, y) 33개, vis: 가시성 33개, side: 'left'|'right', w/h: 영상 크기(px).
+    보이지 않는 값(vis < VIS_THRESHOLD)은 nan."""
+    def pt(i):
+        return np.array([xy[i][0] * w / h, xy[i][1]], dtype=float)   # 영상 높이로 나눠 가로·세로 축척을 맞춘다
+    S = LANDMARKS[side]
+    torso = float(np.linalg.norm(pt(S["shoulder"]) - pt(S["hip"]))) if min(vis[S["shoulder"]], vis[S["hip"]]) >= VIS_THRESHOLD else float("nan")
+    out = dict(torso=round(torso, 4))
+    for tag, sd in (("l", "left"), ("r", "right")):                      # 양쪽 다리의 무릎 내각 (앞다리 무릎 선택용)
+        L = LANDMARKS[sd]
+        ok = min(vis[L["hip"]], vis[L["knee"]], vis[L["ankle"]]) >= VIS_THRESHOLD
+        out[f"{tag}knee"] = round(calculate_angle(pt(L["hip"]), pt(L["knee"]), pt(L["ankle"])), 2) if ok else float("nan")
+    hip_ok, nose_ok = vis[S["hip"]] >= VIS_THRESHOLD, vis[0] >= VIS_THRESHOLD     # 몸이 향한 방향(코 - 엉덩이)을 알기 위해 필요
+    out["hip_x"] = round(float(pt(S["hip"])[0]), 4) if hip_ok else float("nan")
+    out["nose_x"] = round(float(pt(0)[0]), 4) if nose_ok else float("nan")
+    for tag, sd in (("l", "left"), ("r", "right")):
+        a, hl = ANKLE[sd], HEEL[sd]
+        ok_a, ok_h = vis[a] >= VIS_THRESHOLD, vis[hl] >= VIS_THRESHOLD
+        out[f"{tag}ank_x"] = round(float(pt(a)[0]), 4) if ok_a else float("nan")
+        out[f"{tag}ank_y"] = round(float(pt(a)[1]), 4) if ok_a else float("nan")
+        out[f"{tag}heel_y"] = round(float(pt(hl)[1]), 4) if ok_h else float("nan")
+        out[f"vis_{tag}ank"] = round(float(vis[a]), 3)
+        out[f"vis_{tag}heel"] = round(float(vis[hl]), 3)
+    return out
+
+
+STAND_KNEE = UP_TH       # 두 무릎 평균이 이 각도(반복 감지의 올라온 기준)보다 크면 서 있는 것
+STAND_FRAMES = 6         # 서 있는 상태가 이만큼 이어지면 앞다리 방향을 다시 정한다 (다음 회차에서 다리가 바뀔 수 있다)
+FRONT_GAP_TORSO = 0.10   # 두 발목이 엉덩이에서 떨어진 거리 차이가 몸통 길이의 이 비율 이상이면 앞발 방향을 정한다
+
+
+class FrontKneeTracker:
+    """런지: 카메라와 가까운 다리가 아니라 '앞다리'의 무릎 내각을 프레임마다 돌려준다.
+
+    앞다리 = 몸이 향한 쪽(방향 d)으로 엉덩이에서 더 멀리 나간 발목의 다리.  방향 d 는 내려가기 시작할 때 한 번 정하고
+    다시 서 있을 때까지 고정한다 (프레임마다 새로 고르면 값이 두 다리 사이를 오가므로).  방향은 위치로 정해서
+    MediaPipe 가 왼·오른쪽 이름을 바꿔 붙여도 영향이 없다.  방향을 아직 모르면(서 있거나 막 내려가는 중) 두 무릎의 평균을 쓴다.
+    발 위치를 모르면 nan (부르는 쪽에서 기존 무릎각을 그대로 쓴다)."""
+
+    def __init__(self, fixed_dir=None):
+        """fixed_dir: 사용자가 알려 준 앞 방향 (+1: 영상에서 x 가 큰(오른쪽) 쪽이 앞, -1: 왼쪽이 앞).  없으면 자동으로 정한다."""
+        self.fixed = fixed_dir if fixed_dir in (1, -1, 1.0, -1.0) else None
+        self.d = float(self.fixed) if self.fixed else None   # +1: x 가 큰 쪽이 앞 / -1: x 가 작은 쪽이 앞 / None: 모름
+        self.leg = None          # 마지막 프레임에서 고른 다리: 'l' | 'r' | None
+        self._stand = 0
+
+    def update(self, lknee, rknee, lank_x, rank_x, hip_x, torso):
+        ks = [k for k in (lknee, rknee) if k == k and k is not None]
+        avg = sum(ks) / len(ks) if ks else float("nan")
+        if any(v is None or v != v for v in (lank_x, rank_x, hip_x, torso)) or avg != avg:
+            self.leg = None
+            return float("nan")
+        self._stand = self._stand + 1 if avg > STAND_KNEE else 0
+        if self._stand >= STAND_FRAMES and not self.fixed:
+            self.d = None
+        dl, dr = lank_x - hip_x, rank_x - hip_x
+        if self.d is None and avg <= STAND_KNEE and abs(abs(dl) - abs(dr)) >= FRONT_GAP_TORSO * torso:
+            self.d = 1.0 if (dl if abs(dl) > abs(dr) else dr) > 0 else -1.0
+        if self.d is None:
+            self.leg = None
+            return avg
+        self.leg = "l" if dl * self.d >= dr * self.d else "r"
+        k = lknee if self.leg == "l" else rknee
+        return k if k == k and k is not None else float("nan")
+
+
 # 각도별로 필요한 관절 (가운데 관절이 꼭짓점)
 NEEDS = {
     "knee": ("hip", "knee", "ankle"),

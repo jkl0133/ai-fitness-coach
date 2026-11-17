@@ -44,7 +44,7 @@ Claude/OpenAI 를 쓰려면 `LLM_coaching/.env` 에 API 키를 넣습니다. 키
 | `POST /api/finish-session` | 세트마다 받은 요약 목록 | 세트들을 한 세션으로 합쳐 코칭 피드백 (LLM 은 여기서 한 번) |
 | `POST /api/analyze-rows` | 프레임별 각도 JSON (세션 전체) | 한 번에 요약 + 피드백. 세트 나누기 없이 쓰는 API (화면은 쓰지 않음) |
 | `GET /api/pose-config` | – | 실시간 촬영이 쓰는 기준값(`pose_utils.py` 의 값). 접근 키 불필요 |
-| `GET /api/exercises` | – | 운동 선택 목록 (`enabled: false` 는 "준비 중"). 접근 키 불필요 |
+| `GET /api/exercises` | – | 운동 선택 목록 (`enabled: false` 는 "준비 중"; 현재 스쿼트·런지 사용 가능). 접근 키 불필요 |
 | `GET /api/health` | – | 상태 확인 (접근 키 필요 여부도 표시) |
 
 `analyze-video`·`analyze-csv`·`analyze-rows` 응답에는 `personalization`(다음 세트 목표)이 같이 들어갑니다.
@@ -155,7 +155,7 @@ uvicorn server.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile key.pem --ssl-c
 ## 테스트
 
 ```bash
-python -m server.test_server        # 160개 (저장소 루트에서). MediaPipe 없이 가짜 분석기로 동작, httpx 필요. JS 에 기준값이 복사되어 있지 않은지도 검사
+python -m server.test_server        # 199개 (저장소 루트에서). MediaPipe 없이 가짜 분석기로 동작, httpx 필요. JS 에 기준값이 복사되어 있지 않은지도 검사
 node server/test_core.mjs           # Node.js 와 python 필요. JS 이식(fitcue_core.js)이 pose_utils.py 의 기준값으로 fitcue-data/test_vectors.json 과 같은 값을 내는지, test_vectors.json 이 최신 기준값으로 만들어졌는지
 ```
 

@@ -106,6 +106,11 @@
   <h2>운동 선택</h2>
   <select id="exercise" aria-label="운동 선택"></select>
   <p class="note" id="exTip"></p>
+  <div id="frontBox" hidden>
+   <label class="lab" for="frontDir">앞발이 있는 쪽 <small>(촬영 화면에서 보이는 방향)</small></label>
+   <select id="frontDir"><option value="0">자동 판별</option><option value="-1">화면 왼쪽이 앞</option><option value="1">화면 오른쪽이 앞</option></select>
+   <p class="note" style="margin:4px 0 0">앞다리가 자꾸 바뀌어 보이면 직접 고르세요. 다리를 번갈아 하는 런지는 자동 판별을 쓰세요.</p>
+  </div>
  </div>
 
  <div class="card">
@@ -118,10 +123,19 @@
  </div>
 
  <div class="card">
+  <div id="depthBox">
   <span class="badge">보편적 안전 기준 · 자동 설정</span>
   <h2>목표 깊이 (무릎 각도)</h2>
   <div class="rom"><input type="number" id="depth" inputmode="numeric" aria-label="목표 깊이 각도"><span>° 이하</span></div>
   <p class="note" id="depthNote">무릎 각도가 이 값 이하까지 내려가면 달성이에요. 더 깊이 앉아도 괜찮지만, 목표보다 30° 넘게 깊으면 경고가 떠요.</p>
+  </div>
+  <div id="freeBox" hidden>
+   <span class="badge">깊이 정하지 않음</span>
+   <h2>몸통 안정성 중심</h2>
+   <p class="note" style="margin:0 0 6px">이 운동은 목표 깊이나 O/X 판정이 없어요. 내려갔다 올라오는 동안 몸통이 흔들리는지, 동작이 떨리거나 멈추는지를 봅니다.</p>
+   <ul class="note" style="margin:0 0 6px;padding-left:18px"><li>앞무릎이 안쪽으로 모이지 않게</li><li>앞무릎이 발끝 방향을 따르게</li><li>몸통이 좌우로 크게 기울지 않게</li><li>뒷무릎을 바닥에 세게 부딪히지 않게</li></ul>
+   <p class="note" style="margin:0 0 6px">※ 화면은 몸통 기울기 변화와 떨림·멈춤만 측정해요. 보폭·앞무릎 방향은 아직 측정하지 못하니 위 안내를 직접 확인하세요.</p>
+  </div>
   <label class="lab" for="rps">세트당 횟수 <small>(영상 업로드용, 0 = 전체를 1세트. 실시간 촬영은 세트 종료 버튼으로 나눕니다)</small></label>
   <input type="number" id="rps" inputmode="numeric" value="0" min="0">
   <p class="note">180°는 완전히 편 상태이고, 숫자가 작을수록 깊이 앉은 것입니다.</p>
@@ -187,7 +201,7 @@
 <section id="s-history" hidden>
  <h1>내 운동 기록</h1>
  <p class="sub" id="histSub"></p>
- <div id="histChart"></div><div id="histList"></div>
+ <div id="histTabs"></div><div id="histChart"></div><div id="histList"></div>
  <button class="btn s" id="bHistBack" type="button">← 돌아가기</button>
  <details class="card"><summary style="color:#fca5a5">계정 삭제</summary>
   <p class="note">계정과 모든 운동 기록(통증 입력 포함)이 지워지고 되돌릴 수 없어요.</p>
@@ -221,6 +235,7 @@
 
 <script type="module">
 import * as core from "/static/fitcue_core.js";
+const FOOT_COLS = ["lknee", "rknee", "torso", "hip_x", "nose_x", "lank_x", "lank_y", "rank_x", "rank_y", "lheel_y", "rheel_y", "vis_lank", "vis_rank", "vis_lheel", "vis_rheel"];   // pose_utils.FOOT_COLS 와 같은 열 (서버가 쓰는 열 이름)
 
 const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = ["/static/models/pose_landmarker_full.task",
@@ -258,6 +273,9 @@ if (!secure) { $("tLive").disabled = true; $("liveWarn").hidden = false; }
 function applyExercise() {
   const ex = exercises.find(e => e.id === $("exercise").value);
   if (!ex) return;
+  const free = ex.depth_enforced === false;                   // 깊이를 강제하지 않는 운동(런지): 깊이 입력·목표 숨김
+  $("depthBox").hidden = free; $("freeBox").hidden = !free; $("frontBox").hidden = !ex.front_knee;
+  $("depth").min = isNum(ex.min_depth) ? ex.min_depth : "";
   const d0 = isNum(ex.target_depth) ? ex.target_depth : (isNum(ex.target_low) ? (ex.target_low + ex.target_high) / 2 : null);
   if (d0 !== null) $("depth").value = d0;
   $("exTip").textContent = ex.tip || "";
@@ -282,16 +300,21 @@ await loadExercises();
 
 const HALF = 5, DEEP = 30;            // 서버에 보내는 범위 반폭 / 목표보다 이만큼 이상 깊으면 경고 (서버 personal.DEEP_MARGIN_DEG 와 같은 값)
 const depthOf = r => (r[0] + r[1]) / 2;
+const isFree = id => exercises.find(e => e.id === id)?.depth_enforced === false;
 function readSettings() {
-  const d = parseFloat($("depth").value), rps = parseInt($("rps").value || "0", 10);
-  const lo = d - HALF, hi = d + HALF;                       // 서버·엔진에는 깊이 ± 5° 범위로 보낸다 (가운데 = 입력한 깊이)
+  const free = isFree($("exercise").value);
+  const d = free ? null : parseFloat($("depth").value), rps = parseInt($("rps").value || "0", 10);
+  const lo = free ? 0 : d - HALF, hi = free ? 180 : d + HALF;                       // 서버·엔진에는 깊이 ± 5° 범위로 보낸다 (가운데 = 입력한 깊이)
   const err = m => { $("setupErr").hidden = false; $("setupErr").textContent = m; return null; };
-  if (!isNum(d) || !(HALF <= d && d <= 180 - HALF)) return err(`목표 깊이는 ${HALF}~${180 - HALF} 사이 각도로 입력하세요.`);
+  if (!free && (!isNum(d) || !(HALF <= d && d <= 180 - HALF))) return err(`목표 깊이는 ${HALF}~${180 - HALF} 사이 각도로 입력하세요.`);
+  const minD = exercises.find(e => e.id === $("exercise").value)?.min_depth;                 // 운동별 최소 목표 각도 (런지 90°)
+  if (!free && isNum(minD) && d < minD) return err(`이 운동의 목표 각도는 ${minD}° 보다 작게 정할 수 없어요. ${minD}~${180 - HALF} 사이로 입력하세요.`);
   if (!Number.isInteger(rps) || rps < 0 || rps > 1000) return err("세트당 횟수는 0~1000 사이 정수여야 합니다.");
   $("setupErr").hidden = true;
   try { sessionStorage.setItem("fitcue_key", $("key").value); } catch {}
-  const useSaved = !!(savedState && Math.round(d) === savedState.d);   // 저장된 목표 그대로면 이어받기
-  return lastSettings = { exercise: $("exercise").value, d, lo, hi, rps, provider: $("provider").value, key: $("key").value, useSaved };
+  const useSaved = !free && !!(savedState && Math.round(d) === savedState.d);   // 저장된 목표 그대로면 이어받기
+  const frontDir = exercises.find(e => e.id === $("exercise").value)?.front_knee ? parseInt($("frontDir").value, 10) || 0 : 0;   // 화면 기준 (-1 왼쪽 / 1 오른쪽 / 0 자동)
+  return lastSettings = { exercise: $("exercise").value, free, d, lo, hi, rps, frontDir, provider: $("provider").value, key: $("key").value, useSaved };
 }
 let token = "", me = null, savedState = null, dbSession = null;
 try { token = localStorage.getItem("fitcue_token") || ""; } catch {}
@@ -354,9 +377,16 @@ function renderFeedback(fb) {
     `<p style="margin:8px 0 0"><b>${esc(fb.encouragement)}</b></p></div>`;
 }
 function stabNote(sets) {
-  let c = 0, t = 0;
-  for (const s of sets) { const d = s.stability_detail || {}; c += (d.coordination_reps || []).length; t += (d.tremor_pause_reps || []).length; }
+  let c = 0, t = 0, k = 0, f = 0, r = 0;
+  for (const s of sets) {
+    const d = s.stability_detail || {};
+    c += (d.coordination_reps || []).length; t += (d.tremor_pause_reps || []).length; k += (d.trunk_sway_reps || []).length;
+    f += (d.front_foot_reps || []).length; r += (d.return_reps || []).length;
+  }
   const bits = [];
+  if (k) bits.push(`몸통이 많이 흔들린 ${k}회`);
+  if (f) bits.push(`앞발이 들리거나 움직인 ${f}회`);
+  if (r) bits.push(`올라오거나 돌아오는 중 불안정했던 ${r}회`);
   if (c) bits.push(`몸통·무릎 움직임이 기준 패턴과 다른 ${c}회`);
   if (t) bits.push(`흔들리거나 멈춘 ${t}회`);
   return bits.length ? `<div class="note" style="margin:8px 0 0">안정성: ${bits.join(" · ")}이 있었어요.</div>` : "";
@@ -371,15 +401,17 @@ function showReport(data, meta = {}) {
   const P = meta.personalization || data.personalization;
   const tile = (lab, val, unit = "") => `<div class="stat"><small>${lab}</small><b>${val}<em>${unit}</em></b></div>`;
   const ex = exercises.find(e => e.id === (sum.exercise || st.exercise));
-  $("repSub").textContent = `${ex ? ex.name : (sum.exercise || "")} · ` + (sets.length > 1 && sets.some(s => s.target_angle_range_deg) ? `${sets.length}세트` : `목표 ${depthOf(rng)}° 이하`) + (meta.frames ? ` · ${meta.frames}프레임` : "");
+  const free = ex?.depth_enforced === false;                                  // 깊이를 정하지 않는 운동: 목표·달성·깊이 경고·다음 목표 없음
+  const swayN = sets.reduce((a, s) => a + ((s.stability_detail || {}).trunk_sway_reps || []).length, 0);
+  $("repSub").textContent = `${ex ? ex.name : (sum.exercise || "")}` + (free ? (sets.length > 1 ? ` · ${sets.length}세트` : "") : " · " + (sets.length > 1 && sets.some(s => s.target_angle_range_deg) ? `${sets.length}세트` : `목표 ${depthOf(rng)}° 이하`)) + (meta.frames ? ` · ${meta.frames}프레임` : "");
   const savedNote = (meta.saved ?? data.saved) ? `<p class="note" style="color:#86efac;margin:0 0 4px">✔ 내 기록에 저장됐어요</p>` : (me ? "" : `<p class="note" style="margin:0 0 4px">로그인하면 이 운동이 기록에 저장돼요.</p>`);
   $("report").innerHTML = savedNote +
-    `<div class="tiles">${tile("총 반복", total, "회")}${tile("목표 깊이 달성", total ? `${good}/${total}` : "-", total ? ` (${Math.round(100 * good / total)}%)` : "")}` +
-    `${tile("가장 깊은 무릎 각도", mins.length ? Math.round(Math.min(...mins)) : "-", "°")}${tile("동작 안정성", stab.length ? Math.round(stab.reduce((a, b) => a + b, 0) / stab.length) : "-", stab.length ? "점" : "")}</div>` +
-    (reps.length > 1 ? `<div class="card"><h2>반복별 최저 무릎 각도</h2>${chartSvg(reps)}<p class="note">초록 띠(목표 깊이 이하)에 점이 들어오면 달성이에요. 주황 띠는 목표보다 ${DEEP}° 넘게 깊은 구간으로, 경고만 표시하고 달성으로 셉니다.</p></div>` : "") +
-    (deep ? `<div class="err" style="margin:8px 0">⚠ 목표보다 ${DEEP}° 넘게 깊게 앉은 횟수: ${deep}회. 무릎에 부담이 갈 수 있으니 깊이를 조절해 보세요.</div>` : "") +
+    `<div class="tiles">${tile("총 반복", total, "회")}` + (free ? tile("몸통 흔들림", total ? `${swayN}/${total}` : "-", "회") : tile("목표 깊이 달성", total ? `${good}/${total}` : "-", total ? ` (${Math.round(100 * good / total)}%)` : "")) +
+    `${free ? "" : tile("가장 깊은 무릎 각도", mins.length ? Math.round(Math.min(...mins)) : "-", "°")}${tile("동작 안정성", stab.length ? Math.round(stab.reduce((a, b) => a + b, 0) / stab.length) : "-", stab.length ? "점" : "")}</div>` +
+    (!free && reps.length > 1 ? `<div class="card"><h2>반복별 최저 무릎 각도</h2>${chartSvg(reps)}<p class="note">초록 띠(목표 깊이 이하)에 점이 들어오면 달성이에요. 주황 띠는 목표보다 ${DEEP}° 넘게 깊은 구간으로, 경고만 표시하고 달성으로 셉니다.</p></div>` : "") +
+    (!free && deep ? `<div class="err" style="margin:8px 0">⚠ 목표보다 ${DEEP}° 넘게 깊게 앉은 횟수: ${deep}회. 무릎에 부담이 갈 수 있으니 깊이를 조절해 보세요.</div>` : "") +
     stabNote(sets) +
-    nextTargetCard(P, meta.liveReps == null, meta.saved ?? data.saved) +
+    (free ? `<p class="note" style="margin:8px 0 0">깊이는 판정하지 않아요. 점수는 몸통 기울기 변화·떨림·멈춤 기준이며, 기준값은 임시라 앞으로 실제 촬영 데이터로 조정됩니다.</p>` : nextTargetCard(P, meta.liveReps == null, meta.saved ?? data.saved)) +
     (meta.pain ? `<div class="card"><h2>입력한 통증/불편</h2><p style="margin:0">${esc(meta.pain.area)} · ${meta.pain.level_0_10}/10 (${meta.painCount}회 입력, 가장 강한 값을 코칭에 전달)</p></div>` : "") +
     renderFeedback(data.feedback || {}) +
     (meta.liveReps != null ? `<p class="note">촬영 화면의 횟수 표시(${meta.liveReps}회)는 브라우저 계산이고, 위 숫자는 서버(step5) 분석 결과입니다.</p>` : "") +
@@ -416,7 +448,7 @@ $("bAnalyze").onclick = async () => {
   const fd = new FormData();
   fd.append(isCsv ? "csv" : "video", file);
   fd.append("target_low", s.lo); fd.append("target_high", s.hi); fd.append("reps_per_set", s.rps);
-  fd.append("provider", s.provider); fd.append("exercise", s.exercise); fd.append("use_saved", s.useSaved);
+  fd.append("provider", s.provider); fd.append("exercise", s.exercise); fd.append("use_saved", s.useSaved); fd.append("front_dir", s.frontDir || 0);
   $("bAnalyze").disabled = true; $("bAnalyze").textContent = isCsv ? "분석 중…" : "분석 중… (영상 길이에 따라 시간이 걸려요)"; $("upErr").hidden = true;
   try {
     const res = await fetch(isCsv ? "/api/analyze-csv" : "/api/analyze-video", { method: "POST", body: fd, headers: authHeaders() });
@@ -438,6 +470,11 @@ let phase = "idle";                 // idle | ready | countdown | rec
 let gen = 0, lastTs = 0, detErr = 0, rebuilding = false;   // gen: 카메라를 다시 켤 때마다 올려 예전 프레임 반복을 끊는다 / lastTs: 인식기에 넘기는 시각은 항상 증가해야 함
 let rows = [], rc = null, t0 = 0, frameNo = 0, lastFps = [], lastSeen = 0, lastDeviceId = null;
 let okN = 0, noN = 0, verdictTimer = null, flipping = false;
+let frontTracker = null;
+function newFrontTracker() {                                  // 앞면 카메라는 화면이 좌우 반전이라 영상 좌표로는 방향이 반대
+  lastSettings.frontRaw = (lastSettings.frontDir || 0) * (facing === "user" ? -1 : 1);
+  frontTracker = new core.FrontKneeTracker(lastSettings.frontRaw || null);
+}                                    // 런지 앞다리 무릎 선택기 (세트를 시작할 때마다 새로 만든다)
 let pain = null, painCount = 0, painArea = "무릎";
 // 세션(한 번의 운동) 상태: 개인화 state 는 서버가 저장하지 않으므로 여기서 들고 있다가 세트마다 같이 보낸다
 let cur = { lo: 0, hi: 0, d: 0 }, setNo = 1, pState = null, setSums = [], setPers = [], nextRange = null;
@@ -445,6 +482,9 @@ let sessionPain = null, liveRepsTotal = 0, framesTotal = 0, retryFn = null;
 
 function say(t) { $("msg").textContent = t || ""; }
 function setGauge() {
+  const free = !!lastSettings?.free;
+  $("gauge").style.display = free ? "none" : ""; $("gtop").style.display = $("gbot").style.display = $("gtarget").style.display = free ? "none" : "";
+  if (free) return;
   const { d } = cur, span = 120, top = 100 * (180 - d) / span, h = Math.max(0, 100 - top);      // 게이지 맨 아래(60°)까지 = '목표 깊이 이하' 전체
   const wTop = 100 * (180 - (d - DEEP)) / span, wh = Math.max(0, 100 - wTop);                // 그 안에서 목표보다 30° 넘게 깊은 구간(경고)
   $("gBand").style.top = top + "%"; $("gBand").style.height = h + "%";
@@ -453,7 +493,7 @@ function setGauge() {
   $("gtarget").textContent = `목표 ${d}° 이하`;
 }
 function setNeedle(k) {
-  if (!isNum(k)) { $("gNeedle").style.display = "none"; return; }
+  if (!isNum(k) || lastSettings?.free) { $("gNeedle").style.display = "none"; return; }
   const p = Math.min(100, Math.max(0, 100 * (180 - k) / 120));
   const n = $("gNeedle"); n.style.display = "block"; n.style.top = `calc(${p}% - 3px)`;
   n.classList.toggle("in", k <= cur.d && k >= cur.d - DEEP); n.classList.toggle("deep", k < cur.d - DEEP);
@@ -464,6 +504,7 @@ function flashVerdict(ok, text, warn = false) {
   clearTimeout(verdictTimer); verdictTimer = setTimeout(() => { el.style.display = "none"; }, 1800);
 }
 function judgeRep(minKnee) {
+  if (lastSettings?.free) return;                               // 깊이를 정하지 않는 운동: O/X 없음 (횟수만 센다)
   const { d } = cur, m = Math.round(minKnee);
   if (minKnee <= d) {                                           // 목표 깊이 이하 = 달성 (더 깊어도 O). 30° 넘게 깊으면 O 에 경고만 덧붙인다
     okN++;
@@ -557,7 +598,7 @@ function onFrame(now) {
   }
   const W = v.videoWidth, H = v.videoHeight;
   ctx.clearRect(0, 0, cv.width, cv.height);
-  const vals = { side: "", knee: NaN, hip: NaN, trunk: NaN, ankle: NaN, vis_shoulder: NaN, vis_hip: NaN, vis_knee: NaN, vis_ankle: NaN };
+  const vals = { side: "", knee: NaN, hip: NaN, trunk: NaN, ankle: NaN, vis_shoulder: NaN, vis_hip: NaN, vis_knee: NaN, vis_ankle: NaN, ...Object.fromEntries(FOOT_COLS.map(c => [c, NaN])) };
   const lms = res.landmarks && res.landmarks[0];
   if (lms) {
     const du = new mp.DrawingUtils(ctx);
@@ -569,6 +610,12 @@ function onFrame(now) {
     const a = core.computeAngles(P, V);
     Object.assign(vals, { side, knee: a.knee, hip: a.hip, trunk: a.trunk, ankle: a.ankle });
     for (const k of ["shoulder", "hip", "knee", "ankle"]) vals["vis_" + k] = Math.round(V[k] * 1000) / 1000;
+    Object.assign(vals, core.footFeatures(lms, vis, side, W, H));                                  // 발 위치 (런지 앞발·보폭·복귀 판정용)
+    if (lastSettings?.exercise === "lunge") {                                                     // 런지: 카메라에 가까운 다리가 아니라 앞다리의 무릎각을 쓴다
+      const fk = frontTracker.update(vals);
+      if (Number.isFinite(fk)) { vals.knee = fk; a.knee = fk; }
+      if (frontTracker.leg) { const kp = lms[frontTracker.leg === "l" ? 25 : 26]; P.knee = [kp.x * W, kp.y * H]; }   // 각도 글자는 앞다리 무릎 옆에
+    }
     if (isNum(a.knee)) {
       ctx.fillStyle = "#4ade80"; ctx.font = `bold ${Math.round(W / 22)}px sans-serif`;
       ctx.save();
@@ -577,7 +624,8 @@ function onFrame(now) {
       ctx.restore();
     }
   }
-  $("chipAngle").textContent = isNum(vals.knee) ? `무릎 ${vals.knee.toFixed(0)}°` : "무릎 -";
+  const kName = lastSettings?.exercise === "lunge" ? "앞무릎" : "무릎";
+  $("chipAngle").textContent = isNum(vals.knee) ? `${kName} ${vals.knee.toFixed(0)}°` : `${kName} -`;
   setNeedle(vals.knee);
 
   lastFps.push(now); if (lastFps.length > 30) lastFps.shift();
@@ -591,7 +639,7 @@ function onFrame(now) {
     rows.push({ frame: frameNo++, time_s: Math.round(t * 1000) / 1000, ...vals });
     const done = rc.update(vals.knee);
     if (done) { navigator.vibrate?.(60); judgeRep(done.min_knee); }
-    $("chipInfo").textContent = `● 세트 ${setNo} · ${t.toFixed(0)}s · ${rc.count}회 · O ${okN} X ${noN}`;
+    $("chipInfo").textContent = `● 세트 ${setNo} · ${t.toFixed(0)}s · ${rc.count}회` + (lastSettings?.free ? "" : ` · O ${okN} X ${noN}`);
     say(fps && fps < 15 ? "fps 가 낮습니다. 다른 앱을 닫아 보세요" : (isNum(vals.knee) ? "" : "무릎·발목이 안 보입니다"));
   }
 }
@@ -621,7 +669,7 @@ async function startLive() {
   cur = { lo: lastSettings.lo, hi: lastSettings.hi, d: lastSettings.d }; setNo = 1; pState = null; setSums = []; setPers = []; nextRange = null;
   sessionPain = null; liveRepsTotal = 0; framesTotal = 0; dbSession = null;
   $("rest").hidden = true; $("bRec").hidden = false; $("bStop").hidden = false;
-  setGauge(); setNeedle(NaN); $("loading").style.display = "flex";
+  setGauge(); setNeedle(NaN); newFrontTracker(); $("loading").style.display = "flex";
   try {
     if (!configured) {                                // 기준값은 서버(pose_utils.py)에서 받는다 (JS 에 따로 적지 않음)
       const cr = await fetch("/api/pose-config");
@@ -666,7 +714,7 @@ function startCountdown() {
     n--; if (n > 0) { el.textContent = n; return; }
     clearInterval(timer); el.style.display = "none";
     rows = []; frameNo = 0; okN = noN = 0;
-    rc = new core.RepCounter(); t0 = performance.now(); phase = "rec";
+    rc = new core.RepCounter(); newFrontTracker(); t0 = performance.now(); phase = "rec";
     $("bStop").disabled = false; navigator.vibrate?.(100);
   }, 1000);
 }
@@ -713,7 +761,7 @@ async function analyzeSet() {
   try {
     const j = await post("/api/analyze-set", { rows: cleanRows(), exercise: lastSettings.exercise, target_low: cur.lo, target_high: cur.hi,
                                               state: pState, pain_0_10: pain ? pain.level_0_10 : null,
-                                              use_saved: lastSettings.useSaved, session_id: dbSession });
+                                              use_saved: lastSettings.useSaved, session_id: dbSession, front_dir: lastSettings.frontRaw || 0 });
     const { state, ...dec } = j.personalization;
     pState = state; if (j.session_id != null) dbSession = j.session_id; setSums.push(j.summary); setPers.push(dec);
     liveRepsTotal += rc?.count || 0; framesTotal += j.frames || 0;
@@ -728,20 +776,26 @@ async function analyzeSet() {
 }
 function showRest(summary, dec) {
   const e = (summary.set_summary || [])[0] || {};
-  nextRange = dec.decision === "stop" ? null : dec.next_angle_range_deg.map(Math.round);
-  const mn = e.knee_angle?.min;
+  const free = !!lastSettings?.free;
+  nextRange = dec.decision === "stop" ? null : (free ? [cur.lo, cur.hi] : dec.next_angle_range_deg.map(Math.round));
+  const mn = e.knee_angle?.min, sc = e.stability_score, sw = (e.stability_detail || {}).trunk_sway_reps || [];
+  const head = free
+    ? `${e.reps ?? 0}회` + (isNum(sc) ? ` · 안정성 ${Math.round(sc)}점` : "") + (sw.length ? ` · 몸통 흔들림 ${sw.length}회` : "")
+    : `${e.reps ?? 0}회 · 목표(${cur.d}° 이하) 달성 ${e.reach_reps ?? 0}/${e.reps ?? 0}` + (isNum(mn) ? ` · 가장 깊은 각도 ${Math.round(mn)}°` : "");
+  const nextBox = free ? (nextRange ? "" : `<div class="nextbox"><b style="color:#fca5a5">운동 중단 권장</b></div>`)
+    : `<div class="nextbox">` + (nextRange ? `<small>다음 세트 목표</small><b>${depthOf(nextRange)}° 이하</b>` : `<b style="color:#fca5a5">운동 중단 권장</b>`) + `</div>`;
   $("rest").innerHTML = `<h2>세트 ${setNo} 완료</h2>
-    <p style="margin:0 0 6px">${e.reps ?? 0}회 · 목표(${cur.d}° 이하) 달성 ${e.reach_reps ?? 0}/${e.reps ?? 0}` + (isNum(mn) ? ` · 가장 깊은 각도 ${Math.round(mn)}°` : "") + `</p>
-    <div class="nextbox">` + (nextRange ? `<small>다음 세트 목표</small><b>${depthOf(nextRange)}° 이하</b>` : `<b style="color:#fca5a5">운동 중단 권장</b>`) + `</div>
+    <p style="margin:0 0 6px">${head}</p>
+    ${nextBox}
     <p style="margin:0">${esc(dec.message)}</p>` +
-    (e.deep_reps ? `<div class="err" style="margin:8px 0 0">⚠ 목표보다 ${DEEP}° 넘게 깊게 앉은 횟수 ${e.deep_reps}회 — 무릎에 부담이 갈 수 있어요.</div>` : "") +
+    (!free && e.deep_reps ? `<div class="err" style="margin:8px 0 0">⚠ 목표보다 ${DEEP}° 넘게 깊게 앉은 횟수 ${e.deep_reps}회 — 무릎에 부담이 갈 수 있어요.</div>` : "") +
     stabNote([e]) +
     (nextRange ? `<button class="btn g" id="bNext">다음 세트 시작 (5초 뒤)</button>` : "") + `<button class="btn" id="bFinish">운동 끝내고 리포트 보기</button>`;
   $("rest").hidden = false; $("bRec").hidden = true; $("bStop").hidden = true;
   $("rest").scrollIntoView({ behavior: "smooth", block: "start" });
   phase = "ready"; setLiveButtons(true);
   if ($("bNext")) $("bNext").onclick = () => {
-    cur = { lo: nextRange[0], hi: nextRange[1], d: depthOf(nextRange) }; setNo++; setGauge();
+    cur = { lo: nextRange[0], hi: nextRange[1], d: free ? null : depthOf(nextRange) }; setNo++; setGauge();
     $("rest").hidden = true; $("bRec").hidden = false; $("bStop").hidden = false; $("bStop").disabled = true;
     startCountdown();
   };
@@ -777,7 +831,7 @@ $("bRetry").onclick = async () => {
 };
 
 $("bCsv").onclick = () => {
-  const cols = ["frame","time_s","side","knee","hip","trunk","ankle","vis_shoulder","vis_hip","vis_knee","vis_ankle"];
+  const cols = ["frame","time_s","side","knee","hip","trunk","ankle","vis_shoulder","vis_hip","vis_knee","vis_ankle", ...FOOT_COLS];
   const f = x => x == null || (typeof x === "number" && Number.isNaN(x)) ? "" : (typeof x === "number" ? +x.toFixed(3) : x);
   const csv = [cols.join(","), ...rows.map(r => cols.map(c => f(r[c])).join(","))].join("\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
@@ -805,6 +859,7 @@ function tokenExpired(e) {
 async function refreshSaved() {
   savedState = null; $("savedInfo").textContent = "";
   if (!me) return;
+  if (isFree($("exercise").value)) { $("savedInfo").textContent = "이 운동은 목표 깊이를 저장하지 않아요."; return; }
   try {
     const j = await api("GET", "/api/me/state?exercise=" + encodeURIComponent($("exercise").value));
     if (j.saved) {
@@ -844,24 +899,37 @@ function romChart(pts) {
     <text x="${L}" y="${H - 6}" fill="#8ea0bf" font-size="10">${esc(fmtDate(pts[0].started_at))}</text>
     <text x="${W - R}" y="${H - 6}" fill="#8ea0bf" font-size="10" text-anchor="end">${esc(fmtDate(pts[pts.length - 1].started_at))}</text></svg>`;
 }
-function renderHistory(list) {
-  $("histSub").textContent = `${me.name}님 · 기록 ${list.length}건`;
-  if (!list.length) {
-    $("histChart").innerHTML = "";
+let histAll = [], histFilter = "all";
+const exName = id => exercises.find(e => e.id === id)?.name || id || "운동";
+function renderHistory(list, filter) {
+  if (list) { histAll = list; histFilter = filter || "all"; } else if (filter) histFilter = filter;
+  $("histSub").textContent = `${me.name}님 · 기록 ${histAll.length}건`;
+  if (!histAll.length) {
+    $("histTabs").innerHTML = ""; $("histChart").innerHTML = "";
     $("histList").innerHTML = `<div class="card"><p class="note" style="margin:0">아직 저장된 운동이 없어요. 로그인한 상태로 운동하면 여기에 쌓입니다.</p></div>`;
     return;
   }
-  const pts = list.filter(x => isNum(x.min_knee)).slice().reverse();                  // 오래된 것부터
-  $("histChart").innerHTML = pts.length > 1
-    ? `<div class="card"><h2>가동범위(ROM) 추이</h2>${romChart(pts)}<p class="note">ROM = 180° − 그날 가장 깊은 무릎 각도. 높을수록 깊이 앉았다는 뜻이고, 의학적으로 검증된 값은 아닙니다.</p></div>` : "";
-  $("histList").innerHTML = list.map(x => `<div class="card"><b>${esc(fmtDT(x.started_at))}</b> <small style="color:var(--mut)">${x.mode === "live" ? "실시간" : "영상"}${x.finished ? "" : " · 리포트 미완료"}</small><br>` +
-    `세트 ${x.sets} · ${x.reps}회 · 목표 달성 ${x.reach_reps ?? x.in_range_reps}/${x.reps}${x.reach_reps == null ? " (예전 기준)" : ""}` + (x.deep_reps ? ` · ⚠ 너무 깊음 ${x.deep_reps}회` : "") + (isNum(x.min_knee) ? ` · 최저 ${Math.round(x.min_knee)}°` : "") +
+  const ids = [...new Set(histAll.map(x => x.exercise))];                                // 운동별로 나눠 본다
+  if (histFilter !== "all" && !ids.includes(histFilter)) histFilter = "all";
+  $("histTabs").innerHTML = ids.length > 1
+    ? [["all", "전체"], ...ids.map(i => [i, exName(i)])].map(([i, n]) =>
+        `<button type="button" class="btn s" data-ex="${esc(i)}" style="width:auto;display:inline-block;margin:0 6px 8px 0;padding:6px 14px${i === histFilter ? ";outline:2px solid #60a5fa" : ""}">${esc(n)} ${i === "all" ? histAll.length : histAll.filter(x => x.exercise === i).length}</button>`).join("")
+    : "";
+  const shown = histFilter === "all" ? histAll : histAll.filter(x => x.exercise === histFilter);
+  $("histChart").innerHTML = (histFilter === "all" ? ids : [histFilter]).map(id => {
+    const pts = shown.filter(x => x.exercise === id && isNum(x.min_knee)).slice().reverse();      // 오래된 것부터
+    return pts.length > 1 ? `<div class="card"><h2>${esc(exName(id))} 가동범위(ROM) 추이</h2>${romChart(pts)}<p class="note">ROM = 180° − 그날 가장 깊은 무릎 각도. 높을수록 깊이 내려갔다는 뜻이고, 의학적으로 검증된 값은 아닙니다.</p></div>` : "";
+  }).join("");
+  $("histList").innerHTML = shown.map(x => `<div class="card"><span class="badge">${esc(exName(x.exercise))}</span> <b>${esc(fmtDT(x.started_at))}</b> <small style="color:var(--mut)">${x.mode === "live" ? "실시간" : "영상"}${x.finished ? "" : " · 리포트 미완료"}</small><br>` +
+    `세트 ${x.sets} · ${x.reps}회` + ((x.reach_reps ?? x.in_range_reps) == null ? "" : ` · 목표 달성 ${x.reach_reps ?? x.in_range_reps}/${x.reps}${x.reach_reps == null ? " (예전 기준)" : ""}`) + (x.deep_reps ? ` · ⚠ 너무 깊음 ${x.deep_reps}회` : "") + (isNum(x.min_knee) ? ` · 최저 ${Math.round(x.min_knee)}°` : "") +
+    (isNum(x.stability) ? ` · 안정성 ${Math.round(x.stability)}점` : "") +
     (x.pain ? ` · 통증 ${esc(x.pain.area)} ${esc(x.pain.level_0_10)}/10` : "") +
     (x.next_angle_range_deg ? `<br><small style="color:#86efac">다음 목표 ${Math.round(depthOf(x.next_angle_range_deg))}° 이하</small>` : "") +
     (x.coach_summary ? `<br><small style="color:var(--mut)">${esc(x.coach_summary)}</small>` : "") + `</div>`).join("");
 }
+$("histTabs").onclick = e => { const b = e.target.closest("button[data-ex]"); if (b) renderHistory(null, b.dataset.ex); };
 $("bHist").onclick = async () => {
-  show("s-history"); $("histList").textContent = "불러오는 중…"; $("histChart").innerHTML = "";
+  show("s-history"); $("histList").textContent = "불러오는 중…"; $("histChart").innerHTML = ""; $("histTabs").innerHTML = "";
   try { renderHistory(await api("GET", "/api/me/history?limit=60")); }
   catch (e) { tokenExpired(e); $("histList").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 };

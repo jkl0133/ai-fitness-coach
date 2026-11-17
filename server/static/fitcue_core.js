@@ -20,6 +20,27 @@ const NEEDS = {
   knee: ["hip", "knee", "ankle"], hip: ["shoulder", "hip", "knee"],
   ankle: ["knee", "ankle", "toe"], trunk: ["shoulder", "hip"],
 };
+// 발 위치 열 (pose_utils.foot_features 와 같은 값): 좌표는 영상 높이 = 1 단위, 양쪽 발목·뒤꿈치
+export const FOOT = { ankle: { left: 27, right: 28 }, heel: { left: 29, right: 30 } };
+export function footFeatures(lms, vis, side, W, H, threshold = getConfig().visThreshold) {
+  const pt = i => [lms[i].x * W / H, lms[i].y], S = LANDMARKS[side], r4 = v => Math.round(v * 10000) / 10000;
+  const out = {};
+  const ts = pt(S.shoulder), th = pt(S.hip);
+  out.torso = Math.min(vis[S.shoulder], vis[S.hip]) >= threshold ? r4(Math.hypot(ts[0] - th[0], ts[1] - th[1])) : NaN;
+  for (const [tag, sd] of [["l", "left"], ["r", "right"]]) {                                 // 양쪽 다리의 무릎 내각 (앞다리 무릎 선택용)
+    const L = LANDMARKS[sd], ok = Math.min(vis[L.hip], vis[L.knee], vis[L.ankle]) >= threshold;
+    out[tag + "knee"] = ok ? Math.round(calculateAngle(pt(L.hip), pt(L.knee), pt(L.ankle)) * 100) / 100 : NaN;
+  }
+  out.hip_x = vis[S.hip] >= threshold ? r4(th[0]) : NaN;
+  out.nose_x = vis[0] >= threshold ? r4(pt(0)[0]) : NaN;                                   // 몸이 향한 방향(코 - 엉덩이)을 알기 위해 필요
+  for (const [tag, sd] of [["l", "left"], ["r", "right"]]) {
+    const a = FOOT.ankle[sd], hl = FOOT.heel[sd], okA = vis[a] >= threshold, okH = vis[hl] >= threshold;
+    out[tag + "ank_x"] = okA ? r4(pt(a)[0]) : NaN; out[tag + "ank_y"] = okA ? r4(pt(a)[1]) : NaN;
+    out[tag + "heel_y"] = okH ? r4(pt(hl)[1]) : NaN;
+    out["vis_" + tag + "ank"] = Math.round(vis[a] * 1000) / 1000; out["vis_" + tag + "heel"] = Math.round(vis[hl] * 1000) / 1000;
+  }
+  return out;
+}
 const deg = r => r * 180 / Math.PI;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -72,5 +93,27 @@ export class RepCounter {
       }
     }
     return null;
+  }
+}
+// pose_utils.FrontKneeTracker 와 같은 규칙: 런지에서 카메라와 가까운 다리가 아니라 앞다리의 무릎각을 돌려준다.
+// 앞다리 방향은 내려가기 시작할 때 한 번 정하고 다시 서 있을 때까지 고정한다 (프레임마다 새로 고르면 두 다리 사이를 오간다).
+export const STAND_FRAMES = 6, FRONT_GAP_TORSO = 0.10;      // 서 있는 기준은 반복 감지의 올라온 기준(up_th)과 같다
+export class FrontKneeTracker {
+  // fixedDir: 사용자가 알려 준 앞 방향 (+1: x 가 큰 쪽이 앞, -1: 작은 쪽이 앞). 없으면 자동.
+  constructor(fixedDir = null) { this.fixed = fixedDir === 1 || fixedDir === -1 ? fixedDir : null; this.d = this.fixed; this.leg = null; this._stand = 0; }
+  update(f) {
+    const { lknee, rknee, lank_x, rank_x, hip_x, torso } = f;
+    const ks = [lknee, rknee].filter(Number.isFinite), avg = ks.length ? ks.reduce((a, b) => a + b, 0) / ks.length : NaN;
+    if (![lank_x, rank_x, hip_x, torso].every(Number.isFinite) || !Number.isFinite(avg)) { this.leg = null; return NaN; }
+    const STAND_KNEE = getConfig().upTh;
+    this._stand = avg > STAND_KNEE ? this._stand + 1 : 0;
+    if (this._stand >= STAND_FRAMES && !this.fixed) this.d = null;
+    const dl = lank_x - hip_x, dr = rank_x - hip_x;
+    if (this.d === null && avg <= STAND_KNEE && Math.abs(Math.abs(dl) - Math.abs(dr)) >= FRONT_GAP_TORSO * torso)
+      this.d = (Math.abs(dl) > Math.abs(dr) ? dl : dr) > 0 ? 1 : -1;
+    if (this.d === null) { this.leg = null; return avg; }
+    this.leg = dl * this.d >= dr * this.d ? "l" : "r";
+    const k = this.leg === "l" ? lknee : rknee;
+    return Number.isFinite(k) ? k : NaN;
   }
 }

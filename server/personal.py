@@ -29,14 +29,39 @@ MAX_SETS = 30
 DEEP_MARGIN_DEG = 30        # 목표 깊이보다 이만큼 이상 더 깊이 앉으면 '너무 깊음' 경고 (판정은 O 그대로, 경고만)
 
 
+# 운동별로 목표를 이 무릎각(내각) 아래로 내리지 않는다. 런지는 앞무릎 약 90° 가 정상 깊이라 목표가 90° 밑으로 내려가지 않게 한다.
+MIN_ANGLE = {"lunge": 90.0}
+
+
+def max_rom(exercise: str | None):
+    """운동별 목표 ROM 상한 (= 180 - 최소 무릎각).  제한이 없으면 None."""
+    a = MIN_ANGLE.get(exercise)
+    return None if a is None else STANDING_KNEE_DEG - a
+
+
+def params_for(exercise: str | None, **extra):
+    m = max_rom(exercise)
+    return make_params(**extra, **({} if m is None else {"abs_max_rom": min(m, DEFAULT_PARAMS["abs_max_rom"])}))
+
+
+def clamp_state(state: PersonalState, exercise: str | None) -> PersonalState:
+    """예전에 저장된 상태가 운동별 상한을 넘었으면 상한으로 맞춘다 (제자리 수정)."""
+    m = max_rom(exercise)
+    if m is not None:
+        state.current_target_rom = min(state.current_target_rom, m)
+        state.target_cap_rom = min(state.target_cap_rom, m)
+    return state
+
+
 def initial_state(exercise: str, target) -> PersonalState:
     """사용자가 처음 정한 목표 [low, high] 의 가운데를 시작 목표로 하는 상태 (캘리브레이션 없이 시작)."""
     if target:
         rom = STANDING_KNEE_DEG - (target[0] + target[1]) / 2.0
-        params = make_params(default_target_rom=rom)
+        m = max_rom(exercise)
+        params = params_for(exercise, default_target_rom=rom if m is None else min(rom, m))
     else:
-        params = DEFAULT_PARAMS
-    return default_state(exercise, params).state
+        params = params_for(exercise) if max_rom(exercise) is not None else DEFAULT_PARAMS
+    return clamp_state(default_state(exercise, params).state, exercise)
 
 
 def state_from_dict(d: dict) -> PersonalState:
@@ -76,8 +101,12 @@ def _message(decision: str, code, rng) -> str:
     return f"이번 목표가 적절해요. 다음 세트도 {r} 유지."
 
 
-def step_sets(summary: dict, state: PersonalState, pain_0_10=None):
-    """세션 요약의 세트를 차례로 엔진에 넣는다.  (새 상태, 세트별 결정 목록)"""
+def step_sets(summary: dict, state: PersonalState, pain_0_10=None, exercise: str | None = None):
+    """세션 요약의 세트를 차례로 엔진에 넣는다.  (새 상태, 세트별 결정 목록)
+    exercise 에 최소 무릎각이 정해져 있으면(MIN_ANGLE) 목표가 그 각도 밑으로 내려가지 않는다."""
+    exercise = exercise or getattr(state, "exercise", None)
+    params = params_for(exercise) if max_rom(exercise) is not None else None
+    state = clamp_state(copy.deepcopy(state), exercise)
     sets = summary.get("set_summary") or []
     target_rom = target_rom_from_summary(summary) or state.current_target_rom
     level = pain_level(pain_0_10)
@@ -85,9 +114,11 @@ def step_sets(summary: dict, state: PersonalState, pain_0_10=None):
     out = []
     for entry in sets[:MAX_SETS]:
         sr = set_result_from_summary(entry, target_rom, pain_level=level, source=source)
-        step = next_target(state, sr)
+        prev_rom = state.current_target_rom
+        step = next_target(state, sr, params=params) if params else next_target(state, sr)
         state = step.state
         d = step.decision
+        prev_depth = math.floor(depth_of(angle_range_from_rom(prev_rom)) + 0.5)    # 이번 세트에 적용했던 목표 깊이
         rng = [int(math.floor(float(x) + 0.5)) for x in d.next_angle_range_deg]   # 정수(반올림). 화면 표시·다음 세트 기준과 같은 값
         out.append(json_safe(dict(
             set=entry.get("set"), decision=d.decision, code=d.reason.get("code"), flags=d.reason.get("flags", []),
@@ -95,6 +126,14 @@ def step_sets(summary: dict, state: PersonalState, pain_0_10=None):
             next_target_angle_deg=round(float(d.next_target_angle_deg), 1),
             achievement_rate=step.evaluation.achievement_rate,
             message=_message(d.decision, d.reason.get("code"), rng))))
+        floor = MIN_ANGLE.get(exercise)
+        if floor is not None and d.decision == "progress" and depth_of(rng) <= floor:      # 최소 깊이에 닿아 더 올릴 수 없음
+            last = out[-1]
+            if prev_depth <= floor:
+                last.update(decision="maintain", code="at_floor",
+                            message=f"안정적으로 수행했어요. 목표 깊이 {int(floor)}° 이하는 정상 깊이라 더 깊게 올리지 않고 유지합니다.")
+            else:
+                last["message"] = f"안정적으로 수행했어요. 다음 세트 목표를 {int(floor)}° 이하로 올립니다. 정상 깊이라 여기서 더 깊게 올리지 않아요."
     return state, out
 
 
@@ -105,7 +144,7 @@ def for_upload(summary: dict, exercise: str, saved_state: dict | None = None):
     try:
         target = (summary.get("target") or {}).get("angle_range_deg")
         state = state_from_dict(saved_state) if saved_state else initial_state(exercise, target)
-        new_state, decs = step_sets(summary, state, None)
+        new_state, decs = step_sets(summary, state, None, exercise)
         if not decs:
             return None, None
         return dict(decs[-1], sets=decs), json_safe(new_state.to_dict())
@@ -115,9 +154,9 @@ def for_upload(summary: dict, exercise: str, saved_state: dict | None = None):
         return None, None
 
 
-def range_of_state(state: dict):
+def range_of_state(state: dict, exercise: str | None = None):
     """저장된 상태의 현재 목표 -> 화면에 보여 줄 목표 각도 범위 [low, high] (정수, 내각)."""
-    st = state_from_dict(state)
+    st = clamp_state(state_from_dict(state), exercise or state.get("exercise"))
     return [int(math.floor(float(x) + 0.5)) for x in angle_range_from_rom(st.current_target_rom)]
 
 
