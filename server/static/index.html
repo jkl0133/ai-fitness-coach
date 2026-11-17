@@ -150,6 +150,8 @@
   <div id="count"></div><div id="msg"></div><div id="loading">모델 불러오는 중…</div>
  </div>
  <p class="note" id="camlabel"></p>
+ <div id="zoomRow" hidden style="display:flex;align-items:center;gap:8px;margin:6px 0 0"><span class="note" style="margin:0;white-space:nowrap">줌</span><input type="range" id="zoom" aria-label="카메라 줌"><span class="note" style="margin:0;min-width:44px;text-align:right" id="zoomVal"></span></div>
+ <p class="note" id="zoomHint" hidden>이 폰·브라우저는 줌 조절을 지원하지 않아요. 폰을 더 멀리(약 2~3m) 두거나 가로로 눕혀 전신이 다 보이게 해 주세요. 전/후면 버튼으로 광각 카메라로 바뀌는 폰도 있어요.</p>
  <div class="err" id="camerr" hidden></div>
  <div class="row">
   <button class="btn s" id="bFlip" disabled>전/후면</button>
@@ -352,7 +354,7 @@ function stabNote(sets) {
   let c = 0, t = 0;
   for (const s of sets) { const d = s.stability_detail || {}; c += (d.coordination_reps || []).length; t += (d.tremor_pause_reps || []).length; }
   const bits = [];
-  if (c) bits.push(`상체를 많이 숙인 것으로 보이는 ${c}회`);
+  if (c) bits.push(`몸통·무릎 움직임이 개인 기준 패턴과 다른 ${c}회`);
   if (t) bits.push(`흔들리거나 멈춘 ${t}회`);
   return bits.length ? `<div class="note" style="margin:8px 0 0">안정성: ${bits.join(" · ")}이 있었어요.</div>` : "";
 }
@@ -430,6 +432,7 @@ $("bAnalyze").onclick = async () => {
 const v = $("v"), cv = $("c"), ctx = cv.getContext("2d");
 let mp, landmarker, stream, facing = "environment", running = false, configured = false;
 let phase = "idle";                 // idle | ready | countdown | rec
+let gen = 0, lastTs = 0, detErr = 0, rebuilding = false;   // gen: 카메라를 다시 켤 때마다 올려 예전 프레임 반복을 끊는다 / lastTs: 인식기에 넘기는 시각은 항상 증가해야 함
 let rows = [], rc = null, t0 = 0, frameNo = 0, lastFps = [], lastSeen = 0, lastDeviceId = null;
 let okN = 0, noN = 0, verdictTimer = null, flipping = false;
 let pain = null, painCount = 0, painArea = "무릎";
@@ -479,6 +482,23 @@ async function loadModel() {
   throw lastErr;
 }
 
+// 줌: 브라우저가 지원하는 폰(주로 안드로이드 크롬)에서만 슬라이더를 보여 준다. 줄이는 쪽(광각)이 되는 기기는 1 미만도 선택 가능.
+function setupZoom(tr) {
+  const row = $("zoomRow"), hint = $("zoomHint"), rng = $("zoom");
+  let cap = null;
+  try { cap = tr?.getCapabilities?.().zoom || null; } catch {}
+  if (!cap || !(cap.max > cap.min)) { row.hidden = true; hint.hidden = false; return; }
+  hint.hidden = true; row.hidden = false;
+  const cur = tr.getSettings?.().zoom ?? cap.min;
+  rng.min = cap.min; rng.max = cap.max; rng.step = cap.step || (cap.max - cap.min) / 50; rng.value = Math.min(Math.max(cur, cap.min), cap.max);
+  const show = () => { $("zoomVal").textContent = `${(+rng.value).toFixed(1)}x`; };
+  show();
+  rng.oninput = async () => {
+    show();
+    try { await tr.applyConstraints({ advanced: [{ zoom: +rng.value }] }); } catch {}
+  };
+}
+
 async function openCamera(forceNext = false) {
   if (stream) stream.getTracks().forEach(t => t.stop());
   stream = null;
@@ -514,6 +534,7 @@ async function openCamera(forceNext = false) {
   $("bFlip").textContent = front ? "전면 ⟲" : "후면 ⟲";
   $("camlabel").textContent = `카메라: ${front ? "전면" : "후면"} · ${label || "이름 없음"} · ${v.videoWidth}x${v.videoHeight}`;
   try { await navigator.wakeLock?.request("screen"); } catch {}
+  setupZoom(tr);
   return front;
 }
 
@@ -522,7 +543,15 @@ function onFrame(now) {
   schedule();
   if (v.readyState < 2 || v.currentTime === lastSeen) return;
   lastSeen = v.currentTime;
-  const res = landmarker.detectForVideo(v, now);
+  if (rebuilding) return;
+  const ts = Math.max(now, lastTs + 1); lastTs = ts;                          // MediaPipe 는 시각이 같거나 거꾸로 가면 오류를 낸다
+  let res;
+  try { res = landmarker.detectForVideo(v, ts); detErr = 0; }
+  catch (e) {
+    console.warn("pose detect failed", e);
+    if (++detErr >= 5) rebuildLandmarker();                                    // 계속 실패하면 인식기를 새로 만든다 (새로고침과 같은 효과)
+    return;
+  }
   const W = v.videoWidth, H = v.videoHeight;
   ctx.clearRect(0, 0, cv.width, cv.height);
   const vals = { side: "", knee: NaN, hip: NaN, trunk: NaN, ankle: NaN, vis_shoulder: NaN, vis_hip: NaN, vis_knee: NaN, vis_ankle: NaN };
@@ -563,10 +592,20 @@ function onFrame(now) {
     say(fps && fps < 15 ? "fps 가 낮습니다. 다른 앱을 닫아 보세요" : (isNum(vals.knee) ? "" : "무릎·발목이 안 보입니다"));
   }
 }
-function schedule() { v.requestVideoFrameCallback ? v.requestVideoFrameCallback(n => onFrame(n)) : requestAnimationFrame(onFrame); }
+function schedule() {
+  const g = gen, cb = n => { if (g === gen) onFrame(n); };                    // 예전 세션의 반복 호출은 버린다
+  v.requestVideoFrameCallback ? v.requestVideoFrameCallback(cb) : requestAnimationFrame(cb);
+}
+async function rebuildLandmarker() {
+  if (rebuilding) return;
+  rebuilding = true; say("인식기를 다시 불러오는 중…");
+  try { try { landmarker?.close?.(); } catch {} landmarker = await loadModel(); lastTs = 0; detErr = 0; say(""); }
+  catch (e) { say("인식기를 불러오지 못했습니다. 새로고침해 주세요 (" + (e.name || e.message) + ")"); }
+  rebuilding = false;
+}
 
 function stopCamera() {
-  running = false; phase = "idle";
+  running = false; phase = "idle"; gen++;
   if (stream) stream.getTracks().forEach(t => t.stop());
   stream = null; v.srcObject = null;
 }
@@ -586,7 +625,10 @@ async function startLive() {
       if (!cr.ok) throw new Error("서버에서 기준값을 받지 못했습니다 (" + cr.status + "). 서버를 최신 버전으로 다시 시작하세요.");
       core.configure(await cr.json()); configured = true;
     }
-    landmarker ??= await loadModel();
+    running = false; gen++;                           // 이전 운동의 프레임 반복이 남아 있으면 끊는다
+    try { landmarker?.close?.(); } catch {}           // 두 번째 운동부터 점이 안 잡히던 문제: 인식기를 매번 새로 만든다
+    landmarker = null; lastTs = 0; detErr = 0; rebuilding = false;
+    landmarker = await loadModel();
     await openCamera();
     phase = "ready"; running = true; lastSeen = 0; schedule(); setLiveButtons(true);
   } catch (e) {
