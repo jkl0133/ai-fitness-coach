@@ -1,0 +1,28 @@
+# Render(https://render.com) 배포 설정 예시. 저장소를 연결하면 이 파일을 읽어 서비스를 만듭니다.
+# 가격·무료 한도·화면 구성은 바뀔 수 있으니 가입할 때 최신 안내를 확인하세요.
+services:
+  - type: web
+    name: fitcue
+    runtime: python
+    plan: free                     # 무료 플랜: 접속이 없으면 잠들고, 디스크는 재배포 때 비워질 수 있음
+    buildCommand: pip install -r requirements-web.txt
+    startCommand: uvicorn server.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.10.11               # 팀원 PC(3.10.11)에서 테스트한 버전과 맞춤
+      - key: FITCUE_VIDEO_UPLOAD   # 영상 업로드는 mediapipe·opencv 가 필요해서 끈다
+        value: "off"
+      - key: FITCUE_API_KEY        # 필수. 대시보드에서 값을 직접 입력 (코드에 적지 않음)
+        sync: false
+      - key: ANTHROPIC_API_KEY     # Claude 코칭을 쓸 때만. 대시보드에서 직접 입력
+        sync: false
+      - key: FITCUE_LLM_PER_HOUR
+        value: "30"
+    # 기록(계정·운동 기록)을 재배포 후에도 남기려면 영구 디스크가 필요합니다(유료 플랜).
+    # 쓰려면 plan 을 바꾸고 아래 주석을 풀고, FITCUE_DB 를 디스크 경로로 지정하세요.
+    # disk:
+    #   name: fitcue-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
+    # (envVars 에 추가)  - key: FITCUE_DB   value: /var/data/fitcue.db

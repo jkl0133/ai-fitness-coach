@@ -1,0 +1,11 @@
+# FitCue 웹 서버를 클라우드에 올릴 때 쓰는 가벼운 의존성 (실시간 촬영 전용).
+# 폰 브라우저가 MediaPipe 를 직접 돌리므로 서버에는 mediapipe·opencv 가 필요 없습니다.
+# 영상 업로드 분석이 필요하면 이 파일 대신 루트 requirements.txt 를 쓰고 FITCUE_VIDEO_UPLOAD 를 끄지 마세요.
+fastapi
+uvicorn[standard]
+python-multipart
+numpy==2.2.6
+pandas==2.3.3
+anthropic
+openai
+python-dotenv

@@ -240,11 +240,12 @@ function show(id) {
 }
 
 /* ------------------------------------------------------------ 1단계: 운동·방식·설정 */
-let exercises = [], mode = "upload", lastSettings = null;
+let exercises = [], mode = "upload", lastSettings = null, videoUpload = true;
 try { $("key").value = sessionStorage.getItem("fitcue_key") || ""; } catch {}
 
 function setMode(m) {
-  if (m === "live" && !secure) m = "upload";
+  if (m === "live" && !secure && videoUpload) m = "upload";
+  if (m === "upload" && !videoUpload) m = "live";
   mode = m;
   $("tLive").setAttribute("aria-pressed", m === "live");
   $("tUp").setAttribute("aria-pressed", m === "upload");
@@ -274,6 +275,8 @@ async function loadExercises() {
   applyExercise();
 }
 $("exercise").onchange = async () => { applyExercise(); await refreshSaved(); };
+try { videoUpload = (await (await fetch("/api/health")).json()).video_upload !== false; } catch {}     // 서버가 영상 업로드를 껐으면 그 선택지를 숨긴다
+if (!videoUpload) $("tUp").hidden = true;
 setMode(new URLSearchParams(location.search).get("mode") === "live" ? "live" : (secure ? "live" : "upload"));
 await loadExercises();
 

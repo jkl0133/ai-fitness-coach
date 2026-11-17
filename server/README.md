@@ -127,6 +127,16 @@ uvicorn server.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile key.pem --ssl-c
 - 폰 성능에 따라 fps 가 낮을 수 있고, 15fps 미만이면 화면에 경고가 뜹니다.
 - `static/fitcue_core.js` 에는 기준값(`DOWN_TH`, `UP_TH`, `SMOOTH_WINDOW`, `VIS_THRESHOLD`)이 **적혀 있지 않습니다.** 화면이 시작할 때 `GET /api/pose-config` 로 `pose_utils.py` 의 값을 받아 쓰므로, 기준값은 `pose_utils.py` 한 곳에서만 바꾸면 됩니다.
 
+## 클라우드 배포 (고정 HTTPS 주소)
+
+실시간 촬영은 폰 브라우저가 MediaPipe 를 돌리므로 서버에는 mediapipe·opencv 가 필요 없습니다. 그래서 영상 업로드를 끄면 가벼운 의존성(`requirements-web.txt`)만으로 배포할 수 있습니다. 저장소 루트의 `render.yaml` 은 Render 용 예시입니다.
+
+1. 저장소(`main`)를 연결한 Web Service 를 만든다 (`render.yaml` 이 있으면 그대로 읽는다).
+2. 설치: `pip install -r requirements-web.txt` / 시작: `uvicorn server.main:app --host 0.0.0.0 --port $PORT` / 상태 확인 주소: `/api/health`
+3. 환경변수: `FITCUE_VIDEO_UPLOAD=off`, **`FITCUE_API_KEY`(필수)**, 코칭에 Claude 를 쓰면 `ANTHROPIC_API_KEY` (대시보드에서 직접 입력, 코드·저장소에 올리지 않음).
+4. 기록(계정·운동 기록)은 SQLite 파일(`FITCUE_DB`)에 저장됩니다. 무료 플랜의 디스크는 재배포·재시작 때 비워질 수 있으므로, 남기려면 영구 디스크를 붙이고 `FITCUE_DB` 를 그 경로로 지정하세요.
+5. 무료 플랜은 접속이 없으면 잠들어 첫 접속이 느립니다. 시연 직전에 한 번 열어 두세요.
+
 ## 공개할 때 꼭 확인
 
 | 환경변수 | 기본 | 설명 |
@@ -135,6 +145,7 @@ uvicorn server.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile key.pem --ssl-c
 | `FITCUE_LLM_PER_HOUR` | 30 | 같은 주소에서 `claude`/`openai` 를 부를 수 있는 시간당 횟수 (`mock` 은 제한 없음) |
 | `FITCUE_MAX_UPLOAD_MB` | 300 | 영상 업로드 상한 |
 | `FITCUE_STABILITY` | 켬 | `0`/`off`/`false`/`no` 이면 `stability/` 연결을 끄고 step5 의 임시 안정성 점수를 그대로 씀 (아래 "안정성 연결") |
+| `FITCUE_VIDEO_UPLOAD` | 켬 | `0`/`off`/`false`/`no` 이면 영상 업로드 분석을 끄고 화면에서 그 선택지를 숨김 (mediapipe·opencv 없이 가볍게 배포할 때). 실시간 촬영은 영향 없음 |
 | `FITCUE_DB` | `data/fitcue.db` | 기록 저장 SQLite 파일 위치 (아래 "기록 저장") |
 
 - 영상 분석은 **한 번에 하나**만 처리합니다. 동시에 오면 뒤 요청은 최대 120초 기다린 뒤 503 을 받습니다. 분석 중에도 다른 API(상태 확인, CSV 분석 등)는 막히지 않습니다.
@@ -144,7 +155,7 @@ uvicorn server.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile key.pem --ssl-c
 ## 테스트
 
 ```bash
-python -m server.test_server        # 156개 (저장소 루트에서). MediaPipe 없이 가짜 분석기로 동작, httpx 필요. JS 에 기준값이 복사되어 있지 않은지도 검사
+python -m server.test_server        # 160개 (저장소 루트에서). MediaPipe 없이 가짜 분석기로 동작, httpx 필요. JS 에 기준값이 복사되어 있지 않은지도 검사
 node server/test_core.mjs           # Node.js 와 python 필요. JS 이식(fitcue_core.js)이 pose_utils.py 의 기준값으로 fitcue-data/test_vectors.json 과 같은 값을 내는지, test_vectors.json 이 최신 기준값으로 만들어졌는지
 ```
 

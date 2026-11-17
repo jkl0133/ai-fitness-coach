@@ -400,6 +400,15 @@ check("stability: switch off -> profile untouched", db.get_stability(_uid, "squa
 del os.environ["FITCUE_STABILITY"]
 check("stability: profile deleted with account", c.delete("/api/me", headers=_HS).status_code == 200 and db.get_stability(_uid, "squat") is None)
 
+# ---- 영상 업로드 끄기 (가벼운 배포용)
+check("health: video_upload default on", c.get("/api/health").json()["video_upload"] is True)
+os.environ["FITCUE_VIDEO_UPLOAD"] = "off"
+check("health: video_upload off", c.get("/api/health").json()["video_upload"] is False)
+_r = c.post("/api/analyze-video", files={"video": ("a.mp4", b"x", "video/mp4")})
+check("analyze-video disabled -> 403", _r.status_code == 403 and "영상 업로드" in _r.json()["detail"], _r.text[:120])
+del os.environ["FITCUE_VIDEO_UPLOAD"]
+check("health: video_upload back on", c.get("/api/health").json()["video_upload"] is True)
+
 # ---- 예전에 만든 DB 파일(reach_reps/deep_reps 열 없음)도 그대로 열린다
 import sqlite3
 _old = os.path.join(_tmpdb, "old.db")

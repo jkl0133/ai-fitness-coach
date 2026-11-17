@@ -265,9 +265,14 @@ def pose_config():
     return {"vis_threshold": pu.VIS_THRESHOLD, "down_th": pu.DOWN_TH, "up_th": pu.UP_TH, "smooth_window": pu.SMOOTH_WINDOW}
 
 
+def video_upload_enabled() -> bool:
+    """FITCUE_VIDEO_UPLOAD=off 이면 영상 업로드 분석을 끈다 (mediapipe·opencv 없이 가볍게 배포할 때). 실시간 촬영은 영향 없음."""
+    return os.environ.get("FITCUE_VIDEO_UPLOAD", "on").strip().lower() not in ("0", "off", "false", "no")
+
+
 @app.get("/api/health")
 def health():
-    return {"ok": True, "auth_required": bool(os.environ.get("FITCUE_API_KEY"))}
+    return {"ok": True, "auth_required": bool(os.environ.get("FITCUE_API_KEY")), "video_upload": video_upload_enabled()}
 
 
 # ---------------------------------------------------------------- 분석 API
@@ -285,6 +290,8 @@ def analyze_video(
     use_saved: bool = Form(True),          # 로그인했을 때 저장된 개인화 상태에서 이어서 계산할지
 ):
     """영상 업로드 -> step2(각도) -> step5(요약) -> coach(피드백) 한 번에."""
+    if not video_upload_enabled():
+        raise HTTPException(403, "이 서버에서는 영상 업로드 분석을 사용하지 않습니다. 실시간 촬영을 이용하세요.")
     user = current_user(request)
     ext = Path(video.filename or "").suffix.lower()
     if ext not in VIDEO_EXTS:
