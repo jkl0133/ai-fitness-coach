@@ -357,7 +357,7 @@ function stabNote(sets) {
   let c = 0, t = 0;
   for (const s of sets) { const d = s.stability_detail || {}; c += (d.coordination_reps || []).length; t += (d.tremor_pause_reps || []).length; }
   const bits = [];
-  if (c) bits.push(`몸통·무릎 움직임이 개인 기준 패턴과 다른 ${c}회`);
+  if (c) bits.push(`몸통·무릎 움직임이 기준 패턴과 다른 ${c}회`);
   if (t) bits.push(`흔들리거나 멈춘 ${t}회`);
   return bits.length ? `<div class="note" style="margin:8px 0 0">안정성: ${bits.join(" · ")}이 있었어요.</div>` : "";
 }
