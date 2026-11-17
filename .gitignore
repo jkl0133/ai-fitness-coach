@@ -6,7 +6,7 @@ __pycache__/
 .env
 
 data/
-.db
+*.db
 
 venv/
 .venv/
