@@ -402,7 +402,7 @@ check("stability: profile deleted with account", c.delete("/api/me", headers=_HS
 
 # ---- 런지: 깊이 목표(90°)를 쓰고, 안정성에 몸통 흔들림을 더한다. 협응(고관절-무릎)은 스쿼트 전용이라 건너뜀
 _ex = {e["id"]: e for e in c.get("/api/exercises").json()}
-check("lunge enabled, starts at 100, floor 90", _ex["lunge"]["enabled"] is True and _ex["lunge"]["target_depth"] == 100 and _ex["lunge"]["min_depth"] == 90 and _ex["lunge"].get("depth_enforced", True)
+check("lunge enabled, starts at 100, floor 90", _ex["lunge"]["enabled"] is True and _ex["lunge"]["target_depth"] == 100 and _ex["lunge"]["min_depth"] == 90
       and _ex["deadlift"]["enabled"] is False)
 
 
@@ -466,6 +466,9 @@ check("lunge foot: clean set not flagged", _n.get("stability_score", 0) >= 95 an
       and _n["stability_detail"]["trunk_sway_reps"] == [] and _n["stability_detail"]["front_foot_checked_reps"] == _n["reps"] and isinstance(_n["stability_detail"]["stride_torso"], float), str(_n)[:200])
 _h = foot_set(heel_lift=0.06)
 check("lunge foot: heel lift flagged", len(_h["stability_detail"]["front_foot_reps"]) == _h["reps"] and _h["stability_detail"]["front_foot_causes"]["1"] == ["heel"] and _h["stability_score"] < _n["stability_score"] - 15, str(_h["stability_detail"])[:200])
+_fd = lambda d: c.post("/api/analyze-set", json=dict(rows=foot_rows(heel_lift=0.06), target_low=95, target_high=105, exercise="lunge", front_dir=d)).json()["summary"]["set_summary"][0]["stability_detail"]
+check("lunge foot: chosen front side is used for heel check", len(_fd(1)["front_foot_reps"]) >= 1 and "heel" in _fd(1)["front_foot_causes"][str(_fd(1)["front_foot_reps"][0])]
+      and not any("heel" in v for v in _fd(-1)["front_foot_causes"].values()), str(_fd(1))[:160] + str(_fd(-1))[:160])
 _s = foot_set(slide=0.06)
 check("lunge foot: foot sliding flagged", len(_s["stability_detail"]["front_foot_reps"]) == _s["reps"] and _s["stability_detail"]["front_foot_causes"]["1"] == ["slide"])
 _k = foot_set(shake=4.0)
@@ -487,7 +490,7 @@ check("lunge events: shake -> trunk_sway and return events", {e["type"] for e in
 _evr = foot_sum(ret_shift=0.12)
 check("lunge events: return event only on the last rep", [e["rep"] for e in _evr["events"] if e["type"] == "return"] == [_evr["set_summary"][0]["reps"]])
 from server import lunge as _lg
-_again = _lg.apply(_evh, pd.DataFrame(foot_rows(heel_lift=0.06)), {}, False)       # 회차 구간을 주지 않으면 판정할 회차가 없다: 이전에 넣은 런지 이벤트만 사라지고 tremor/pause 는 남는다
+_again = _lg.apply(_evh, pd.DataFrame(foot_rows(heel_lift=0.06)), {})       # 회차 구간을 주지 않으면 판정할 회차가 없다: 이전에 넣은 런지 이벤트만 사라지고 tremor/pause 는 남는다
 check("lunge events: re-apply replaces earlier lunge events, keeps others", not [e for e in _again["events"] if e["type"] in _lg.EVENT_TYPES], str(_again["events"])[:200])
 _evs = c.post("/api/analyze-set", json=dict(rows=set_rows(105), target_low=100, target_high=110, exercise="squat")).json()["summary"]
 check("squat events unaffected (no lunge event types)", not [e for e in _evs["events"] if e["type"] in ("trunk_sway", "front_foot", "return")])
@@ -581,13 +584,6 @@ const a = new m.FrontKneeTracker(1), b = new m.FrontKneeTracker(-1), c = new m.F
 let last; for (let i = 0; i < 20; i++) last = a.update(f);
 console.log(JSON.stringify([last, b.update(f), c.update({ ...f, lknee: 170, rknee: 174 })]));"""], capture_output=True, text=True, cwd=str(Path(__file__).resolve().parent.parent))
 check("fitcue_core fixed direction matches python", _node2.returncode == 0 and _js.loads(_node2.stdout) == [80, 100, 172], (_node2.stdout + _node2.stderr)[:200])
-# 깊이를 강제하지 않는 운동(depth_enforced=False) 처리는 lunge.py 에 남겨 둠 (현재 해당 운동 없음)
-import server.lunge as _lg
-_sm = dict(target={"angle_range_deg": [85, 95]}, set_summary=[dict(set=1, reps=2, reach_reps=2, deep_reps=0, reps_detail=[dict(rep=1, min_knee=80), dict(rep=2, min_knee=80)],
-           stability_score=90.0, stability_detail=dict(penalties=dict(depth=5.0)))])
-_out = _lg.apply(_sm, pd.DataFrame(dict(trunk=[10.0] * 40)), {1: (0, 19), 2: (20, 39)}, True)
-check("free helper strips depth and its penalty", "target" not in _out and "reach_reps" not in _out["set_summary"][0] and _out["set_summary"][0]["stability_score"] == 95.0)
-
 # ---- 영상 업로드 끄기 (가벼운 배포용)
 check("health: video_upload default on", c.get("/api/health").json()["video_upload"] is True)
 os.environ["FITCUE_VIDEO_UPLOAD"] = "off"

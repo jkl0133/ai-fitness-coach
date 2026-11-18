@@ -129,13 +129,6 @@
   <div class="rom"><input type="number" id="depth" inputmode="numeric" aria-label="목표 깊이 각도"><span>° 이하</span></div>
   <p class="note" id="depthNote">무릎 각도가 이 값 이하까지 내려가면 달성이에요. 더 깊이 앉아도 괜찮지만, 목표보다 30° 넘게 깊으면 경고가 떠요.</p>
   </div>
-  <div id="freeBox" hidden>
-   <span class="badge">깊이 정하지 않음</span>
-   <h2>몸통 안정성 중심</h2>
-   <p class="note" style="margin:0 0 6px">이 운동은 목표 깊이나 O/X 판정이 없어요. 내려갔다 올라오는 동안 몸통이 흔들리는지, 동작이 떨리거나 멈추는지를 봅니다.</p>
-   <ul class="note" style="margin:0 0 6px;padding-left:18px"><li>앞무릎이 안쪽으로 모이지 않게</li><li>앞무릎이 발끝 방향을 따르게</li><li>몸통이 좌우로 크게 기울지 않게</li><li>뒷무릎을 바닥에 세게 부딪히지 않게</li></ul>
-   <p class="note" style="margin:0 0 6px">※ 화면은 몸통 기울기 변화와 떨림·멈춤만 측정해요. 보폭·앞무릎 방향은 아직 측정하지 못하니 위 안내를 직접 확인하세요.</p>
-  </div>
   <label class="lab" for="rps">세트당 횟수 <small>(영상 업로드용, 0 = 전체를 1세트. 실시간 촬영은 세트 종료 버튼으로 나눕니다)</small></label>
   <input type="number" id="rps" inputmode="numeric" value="0" min="0">
   <p class="note">180°는 완전히 편 상태이고, 숫자가 작을수록 깊이 앉은 것입니다.</p>
@@ -273,8 +266,7 @@ if (!secure) { $("tLive").disabled = true; $("liveWarn").hidden = false; }
 function applyExercise() {
   const ex = exercises.find(e => e.id === $("exercise").value);
   if (!ex) return;
-  const free = ex.depth_enforced === false;                   // 깊이를 강제하지 않는 운동(런지): 깊이 입력·목표 숨김
-  $("depthBox").hidden = free; $("freeBox").hidden = !free; $("frontBox").hidden = !ex.front_knee;
+  $("frontBox").hidden = !ex.front_knee;
   $("depth").min = isNum(ex.min_depth) ? ex.min_depth : "";
   const d0 = isNum(ex.target_depth) ? ex.target_depth : (isNum(ex.target_low) ? (ex.target_low + ex.target_high) / 2 : null);
   if (d0 !== null) $("depth").value = d0;
@@ -300,21 +292,19 @@ await loadExercises();
 
 const HALF = 5, DEEP = 30;            // 서버에 보내는 범위 반폭 / 목표보다 이만큼 이상 깊으면 경고 (서버 personal.DEEP_MARGIN_DEG 와 같은 값)
 const depthOf = r => (r[0] + r[1]) / 2;
-const isFree = id => exercises.find(e => e.id === id)?.depth_enforced === false;
 function readSettings() {
-  const free = isFree($("exercise").value);
-  const d = free ? null : parseFloat($("depth").value), rps = parseInt($("rps").value || "0", 10);
-  const lo = free ? 0 : d - HALF, hi = free ? 180 : d + HALF;                       // 서버·엔진에는 깊이 ± 5° 범위로 보낸다 (가운데 = 입력한 깊이)
+  const d = parseFloat($("depth").value), rps = parseInt($("rps").value || "0", 10);
+  const lo = d - HALF, hi = d + HALF;                       // 서버·엔진에는 깊이 ± 5° 범위로 보낸다 (가운데 = 입력한 깊이)
   const err = m => { $("setupErr").hidden = false; $("setupErr").textContent = m; return null; };
-  if (!free && (!isNum(d) || !(HALF <= d && d <= 180 - HALF))) return err(`목표 깊이는 ${HALF}~${180 - HALF} 사이 각도로 입력하세요.`);
+  if ((!isNum(d) || !(HALF <= d && d <= 180 - HALF))) return err(`목표 깊이는 ${HALF}~${180 - HALF} 사이 각도로 입력하세요.`);
   const minD = exercises.find(e => e.id === $("exercise").value)?.min_depth;                 // 운동별 최소 목표 각도 (런지 90°)
-  if (!free && isNum(minD) && d < minD) return err(`이 운동의 목표 각도는 ${minD}° 보다 작게 정할 수 없어요. ${minD}~${180 - HALF} 사이로 입력하세요.`);
+  if (isNum(minD) && d < minD) return err(`이 운동의 목표 각도는 ${minD}° 보다 작게 정할 수 없어요. ${minD}~${180 - HALF} 사이로 입력하세요.`);
   if (!Number.isInteger(rps) || rps < 0 || rps > 1000) return err("세트당 횟수는 0~1000 사이 정수여야 합니다.");
   $("setupErr").hidden = true;
   try { sessionStorage.setItem("fitcue_key", $("key").value); } catch {}
-  const useSaved = !free && !!(savedState && Math.round(d) === savedState.d);   // 저장된 목표 그대로면 이어받기
+  const useSaved = !!(savedState && Math.round(d) === savedState.d);   // 저장된 목표 그대로면 이어받기
   const frontDir = exercises.find(e => e.id === $("exercise").value)?.front_knee ? parseInt($("frontDir").value, 10) || 0 : 0;   // 화면 기준 (-1 왼쪽 / 1 오른쪽 / 0 자동)
-  return lastSettings = { exercise: $("exercise").value, free, d, lo, hi, rps, frontDir, provider: $("provider").value, key: $("key").value, useSaved };
+  return lastSettings = { exercise: $("exercise").value, d, lo, hi, rps, frontDir, provider: $("provider").value, key: $("key").value, useSaved };
 }
 let token = "", me = null, savedState = null, dbSession = null;
 try { token = localStorage.getItem("fitcue_token") || ""; } catch {}
@@ -401,17 +391,15 @@ function showReport(data, meta = {}) {
   const P = meta.personalization || data.personalization;
   const tile = (lab, val, unit = "") => `<div class="stat"><small>${lab}</small><b>${val}<em>${unit}</em></b></div>`;
   const ex = exercises.find(e => e.id === (sum.exercise || st.exercise));
-  const free = ex?.depth_enforced === false;                                  // 깊이를 정하지 않는 운동: 목표·달성·깊이 경고·다음 목표 없음
-  const swayN = sets.reduce((a, s) => a + ((s.stability_detail || {}).trunk_sway_reps || []).length, 0);
-  $("repSub").textContent = `${ex ? ex.name : (sum.exercise || "")}` + (free ? (sets.length > 1 ? ` · ${sets.length}세트` : "") : " · " + (sets.length > 1 && sets.some(s => s.target_angle_range_deg) ? `${sets.length}세트` : `목표 ${depthOf(rng)}° 이하`)) + (meta.frames ? ` · ${meta.frames}프레임` : "");
+  $("repSub").textContent = `${ex ? ex.name : (sum.exercise || "")}` + " · " + (sets.length > 1 && sets.some(s => s.target_angle_range_deg) ? `${sets.length}세트` : `목표 ${depthOf(rng)}° 이하`) + (meta.frames ? ` · ${meta.frames}프레임` : "");
   const savedNote = (meta.saved ?? data.saved) ? `<p class="note" style="color:#86efac;margin:0 0 4px">✔ 내 기록에 저장됐어요</p>` : (me ? "" : `<p class="note" style="margin:0 0 4px">로그인하면 이 운동이 기록에 저장돼요.</p>`);
   $("report").innerHTML = savedNote +
-    `<div class="tiles">${tile("총 반복", total, "회")}` + (free ? tile("몸통 흔들림", total ? `${swayN}/${total}` : "-", "회") : tile("목표 깊이 달성", total ? `${good}/${total}` : "-", total ? ` (${Math.round(100 * good / total)}%)` : "")) +
-    `${free ? "" : tile("가장 깊은 무릎 각도", mins.length ? Math.round(Math.min(...mins)) : "-", "°")}${tile("동작 안정성", stab.length ? Math.round(stab.reduce((a, b) => a + b, 0) / stab.length) : "-", stab.length ? "점" : "")}</div>` +
-    (!free && reps.length > 1 ? `<div class="card"><h2>반복별 최저 무릎 각도</h2>${chartSvg(reps)}<p class="note">초록 띠(목표 깊이 이하)에 점이 들어오면 달성이에요. 주황 띠는 목표보다 ${DEEP}° 넘게 깊은 구간으로, 경고만 표시하고 달성으로 셉니다.</p></div>` : "") +
-    (!free && deep ? `<div class="err" style="margin:8px 0">⚠ 목표보다 ${DEEP}° 넘게 깊게 앉은 횟수: ${deep}회. 무릎에 부담이 갈 수 있으니 깊이를 조절해 보세요.</div>` : "") +
+    `<div class="tiles">${tile("총 반복", total, "회")}` + tile("목표 깊이 달성", total ? `${good}/${total}` : "-", total ? ` (${Math.round(100 * good / total)}%)` : "") +
+    `${tile("가장 깊은 무릎 각도", mins.length ? Math.round(Math.min(...mins)) : "-", "°")}${tile("동작 안정성", stab.length ? Math.round(stab.reduce((a, b) => a + b, 0) / stab.length) : "-", stab.length ? "점" : "")}</div>` +
+    (reps.length > 1 ? `<div class="card"><h2>반복별 최저 무릎 각도</h2>${chartSvg(reps)}<p class="note">초록 띠(목표 깊이 이하)에 점이 들어오면 달성이에요. 주황 띠는 목표보다 ${DEEP}° 넘게 깊은 구간으로, 경고만 표시하고 달성으로 셉니다.</p></div>` : "") +
+    (deep ? `<div class="err" style="margin:8px 0">⚠ 목표보다 ${DEEP}° 넘게 깊게 앉은 횟수: ${deep}회. 무릎에 부담이 갈 수 있으니 깊이를 조절해 보세요.</div>` : "") +
     stabNote(sets) +
-    (free ? `<p class="note" style="margin:8px 0 0">깊이는 판정하지 않아요. 점수는 몸통 기울기 변화·떨림·멈춤 기준이며, 기준값은 임시라 앞으로 실제 촬영 데이터로 조정됩니다.</p>` : nextTargetCard(P, meta.liveReps == null, meta.saved ?? data.saved)) +
+    nextTargetCard(P, meta.liveReps == null, meta.saved ?? data.saved) +
     (meta.pain ? `<div class="card"><h2>입력한 통증/불편</h2><p style="margin:0">${esc(meta.pain.area)} · ${meta.pain.level_0_10}/10 (${meta.painCount}회 입력, 가장 강한 값을 코칭에 전달)</p></div>` : "") +
     renderFeedback(data.feedback || {}) +
     (meta.liveReps != null ? `<p class="note">촬영 화면의 횟수 표시(${meta.liveReps}회)는 브라우저 계산이고, 위 숫자는 서버(step5) 분석 결과입니다.</p>` : "") +
@@ -482,9 +470,6 @@ let sessionPain = null, liveRepsTotal = 0, framesTotal = 0, retryFn = null;
 
 function say(t) { $("msg").textContent = t || ""; }
 function setGauge() {
-  const free = !!lastSettings?.free;
-  $("gauge").style.display = free ? "none" : ""; $("gtop").style.display = $("gbot").style.display = $("gtarget").style.display = free ? "none" : "";
-  if (free) return;
   const { d } = cur, span = 120, top = 100 * (180 - d) / span, h = Math.max(0, 100 - top);      // 게이지 맨 아래(60°)까지 = '목표 깊이 이하' 전체
   const wTop = 100 * (180 - (d - DEEP)) / span, wh = Math.max(0, 100 - wTop);                // 그 안에서 목표보다 30° 넘게 깊은 구간(경고)
   $("gBand").style.top = top + "%"; $("gBand").style.height = h + "%";
@@ -493,7 +478,7 @@ function setGauge() {
   $("gtarget").textContent = `목표 ${d}° 이하`;
 }
 function setNeedle(k) {
-  if (!isNum(k) || lastSettings?.free) { $("gNeedle").style.display = "none"; return; }
+  if (!isNum(k)) { $("gNeedle").style.display = "none"; return; }
   const p = Math.min(100, Math.max(0, 100 * (180 - k) / 120));
   const n = $("gNeedle"); n.style.display = "block"; n.style.top = `calc(${p}% - 3px)`;
   n.classList.toggle("in", k <= cur.d && k >= cur.d - DEEP); n.classList.toggle("deep", k < cur.d - DEEP);
@@ -504,7 +489,6 @@ function flashVerdict(ok, text, warn = false) {
   clearTimeout(verdictTimer); verdictTimer = setTimeout(() => { el.style.display = "none"; }, 1800);
 }
 function judgeRep(minKnee) {
-  if (lastSettings?.free) return;                               // 깊이를 정하지 않는 운동: O/X 없음 (횟수만 센다)
   const { d } = cur, m = Math.round(minKnee);
   if (minKnee <= d) {                                           // 목표 깊이 이하 = 달성 (더 깊어도 O). 30° 넘게 깊으면 O 에 경고만 덧붙인다
     okN++;
@@ -639,7 +623,7 @@ function onFrame(now) {
     rows.push({ frame: frameNo++, time_s: Math.round(t * 1000) / 1000, ...vals });
     const done = rc.update(vals.knee);
     if (done) { navigator.vibrate?.(60); judgeRep(done.min_knee); }
-    $("chipInfo").textContent = `● 세트 ${setNo} · ${t.toFixed(0)}s · ${rc.count}회` + (lastSettings?.free ? "" : ` · O ${okN} X ${noN}`);
+    $("chipInfo").textContent = `● 세트 ${setNo} · ${t.toFixed(0)}s · ${rc.count}회 · O ${okN} X ${noN}`;
     say(fps && fps < 15 ? "fps 가 낮습니다. 다른 앱을 닫아 보세요" : (isNum(vals.knee) ? "" : "무릎·발목이 안 보입니다"));
   }
 }
@@ -776,26 +760,22 @@ async function analyzeSet() {
 }
 function showRest(summary, dec) {
   const e = (summary.set_summary || [])[0] || {};
-  const free = !!lastSettings?.free;
-  nextRange = dec.decision === "stop" ? null : (free ? [cur.lo, cur.hi] : dec.next_angle_range_deg.map(Math.round));
-  const mn = e.knee_angle?.min, sc = e.stability_score, sw = (e.stability_detail || {}).trunk_sway_reps || [];
-  const head = free
-    ? `${e.reps ?? 0}회` + (isNum(sc) ? ` · 안정성 ${Math.round(sc)}점` : "") + (sw.length ? ` · 몸통 흔들림 ${sw.length}회` : "")
-    : `${e.reps ?? 0}회 · 목표(${cur.d}° 이하) 달성 ${e.reach_reps ?? 0}/${e.reps ?? 0}` + (isNum(mn) ? ` · 가장 깊은 각도 ${Math.round(mn)}°` : "");
-  const nextBox = free ? (nextRange ? "" : `<div class="nextbox"><b style="color:#fca5a5">운동 중단 권장</b></div>`)
-    : `<div class="nextbox">` + (nextRange ? `<small>다음 세트 목표</small><b>${depthOf(nextRange)}° 이하</b>` : `<b style="color:#fca5a5">운동 중단 권장</b>`) + `</div>`;
+  nextRange = dec.decision === "stop" ? null : dec.next_angle_range_deg.map(Math.round);
+  const mn = e.knee_angle?.min;
+  const head = `${e.reps ?? 0}회 · 목표(${cur.d}° 이하) 달성 ${e.reach_reps ?? 0}/${e.reps ?? 0}` + (isNum(mn) ? ` · 가장 깊은 각도 ${Math.round(mn)}°` : "");
+  const nextBox = `<div class="nextbox">` + (nextRange ? `<small>다음 세트 목표</small><b>${depthOf(nextRange)}° 이하</b>` : `<b style="color:#fca5a5">운동 중단 권장</b>`) + `</div>`;
   $("rest").innerHTML = `<h2>세트 ${setNo} 완료</h2>
     <p style="margin:0 0 6px">${head}</p>
     ${nextBox}
     <p style="margin:0">${esc(dec.message)}</p>` +
-    (!free && e.deep_reps ? `<div class="err" style="margin:8px 0 0">⚠ 목표보다 ${DEEP}° 넘게 깊게 앉은 횟수 ${e.deep_reps}회 — 무릎에 부담이 갈 수 있어요.</div>` : "") +
+    (e.deep_reps ? `<div class="err" style="margin:8px 0 0">⚠ 목표보다 ${DEEP}° 넘게 깊게 앉은 횟수 ${e.deep_reps}회 — 무릎에 부담이 갈 수 있어요.</div>` : "") +
     stabNote([e]) +
     (nextRange ? `<button class="btn g" id="bNext">다음 세트 시작 (5초 뒤)</button>` : "") + `<button class="btn" id="bFinish">운동 끝내고 리포트 보기</button>`;
   $("rest").hidden = false; $("bRec").hidden = true; $("bStop").hidden = true;
   $("rest").scrollIntoView({ behavior: "smooth", block: "start" });
   phase = "ready"; setLiveButtons(true);
   if ($("bNext")) $("bNext").onclick = () => {
-    cur = { lo: nextRange[0], hi: nextRange[1], d: free ? null : depthOf(nextRange) }; setNo++; setGauge();
+    cur = { lo: nextRange[0], hi: nextRange[1], d: depthOf(nextRange) }; setNo++; setGauge();
     $("rest").hidden = true; $("bRec").hidden = false; $("bStop").hidden = false; $("bStop").disabled = true;
     startCountdown();
   };
@@ -859,7 +839,6 @@ function tokenExpired(e) {
 async function refreshSaved() {
   savedState = null; $("savedInfo").textContent = "";
   if (!me) return;
-  if (isFree($("exercise").value)) { $("savedInfo").textContent = "이 운동은 목표 깊이를 저장하지 않아요."; return; }
   try {
     const j = await api("GET", "/api/me/state?exercise=" + encodeURIComponent($("exercise").value));
     if (j.saved) {

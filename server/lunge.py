@@ -1,10 +1,9 @@
-"""깊이를 강제하지 않는 운동(런지)의 '몸통 안정성 중심' 처리.
+"""런지의 안정성 판정: 몸통 흔들림·앞발 들림/미끄러짐·복귀 불안정.
 
-배경: 런지는 보폭·앞무릎 위치에 따라 무릎 각도가 사람마다 크게 달라, 스쿼트처럼 목표 깊이를 정해 O/X 를 내면 의미가 없다
-      (조사 결과: 깊이보다 몸통·무릎 정렬 안정성이 핵심).  그래서 이 운동은
-        - 목표 깊이·달성 여부·'너무 깊게' 경고·다음 세트 목표(개인화)를 쓰지 않고,
-        - 회차마다 몸통 기울기가 얼마나 변했는지(몸통 흔들림)와 기존 떨림·멈춤·프레임 떨림으로 안정성 점수를 낸다.
-브라우저가 보내는 값은 무릎·고관절·몸통·발목 각도뿐이라 보폭·앞발 위치·뒤꿈치 들림 같은 것은 아직 보지 못한다.
+런지는 스쿼트와 같은 무릎 각도·반복 감지·깊이 판정(시작 목표 100°, 개인화 바닥 90°)을 쓰고,
+기본 안정성 점수(떨림·멈춤·프레임 떨림·깊이 재현성)에 아래 감점을 더한다. 판정된 회차는 summary["events"] 에도
+trunk_sway / front_foot / return 으로 넣어 코칭이 읽을 수 있게 한다.
+브라우저·step2 가 보내는 발 좌표(pose_utils.FOOT_COLS)가 없는 예전 CSV 는 발·복귀(발) 판정만 건너뛴다.
 
 아래 기준값은 임시다.  실제 촬영 데이터를 모은 뒤 조정한다.
 """
@@ -19,7 +18,7 @@ TRUNK_SHAKE_REVERSALS = 4  # 한 회차에서 방향 전환이 이 횟수 이상
 RETURN_REVERSALS = 2       # 올라오는 구간(최저점~끝)에서 방향 전환이 이 횟수 이상이면 복귀 불안정
 RETURN_TRUNK_DEG = 10.0    # 올라오는 구간에서 몸통 각도 변화가 이만큼 이상이면 복귀 불안정
 SMOOTH_FRAMES = 5          # 최근 N프레임 평균 (MediaPipe 의 작은 측정 오차 줄이기)
-HEEL_LIFT_TORSO = 0.10     # 앞발 뒤꿈치가 시작 때보다 몸통 길이의 이 비율 이상 올라가면 앞발 들림
+HEEL_LIFT_TORSO = 0.06     # 앞발 뒤꿈치가 시작 때보다 몸통 길이의 이 비율 이상 올라가면 앞발 들림
 FOOT_SLIDE_TORSO = 0.12    # 앞발목이 회차 동안 몸통 길이의 이 비율 이상 움직이면 앞발 흔들림
 RETURN_STRIDE_TORSO = 0.25 # 회차 전후 두 발 사이 간격이 몸통 길이의 이 비율 이상 다르면 시작 위치로 안 돌아옴
 W_TRUNK = 40.0             # 몸통 문제 회차 비율 × 이 값만큼 감점
@@ -31,26 +30,10 @@ FACE_MIN_TORSO = 0.15      # |코 x - 엉덩이 x| 가 몸통 길이의 이 비�
 BOTTOM_DEG = 15.0          # 바닥 구간: 무릎각이 그 회차 최저점보다 이 각도 이내인 연속 구간 (앞발 흔들림·들림은 여기서만 본다)
 RETURN_WINDOW = 20         # 복귀 판정: 회차 전·후 이만큼의 프레임에서 두 발 사이 간격을 비교
 
-DEPTH_FIELDS = ("reach_reps", "deep_reps", "in_range_reps", "target_angle_range_deg")
-
 
 def has_trunk(ex: dict | None) -> bool:
     """몸통 흔들림을 안정성에 반영하는 운동인가 (EXERCISES 항목의 trunk_sway)."""
     return bool(ex) and bool(ex.get("trunk_sway"))
-
-
-def is_free(ex: dict | None) -> bool:
-    """깊이를 강제하지 않는 운동인가 (EXERCISES 항목의 depth_enforced 가 False)."""
-    return bool(ex) and ex.get("depth_enforced") is False
-
-
-def strip_depth(summary: dict) -> dict:
-    """깊이 판정 필드를 지운다 (제자리 수정). coach 도 목표 깊이가 없다고 보고 깊이 지적을 하지 않는다."""
-    summary.pop("target", None)
-    for e in summary.get("set_summary") or []:
-        for k in DEPTH_FIELDS:
-            e.pop(k, None)
-    return summary
 
 
 def _col(df: pd.DataFrame, name: str):
@@ -92,9 +75,10 @@ def trunk_sway(df: pd.DataFrame, segments: dict) -> dict:
     return out
 
 
-def analyze_reps(df: pd.DataFrame, segments: dict) -> dict:
+def analyze_reps(df: pd.DataFrame, segments: dict, front_dir: int = 0) -> dict:
     """회차마다 몸통·앞발·복귀를 검사한다.  {회차: dict(trunk=[원인], foot=[원인], ret=[원인], stride=값|None, checked=dict(...))}
-    측정할 수 없는 항목(열이 없거나 값이 비었음)은 checked 에서 False 로 남기고 판정하지 않는다."""
+    측정할 수 없는 항목(열이 없거나 값이 비었음)은 checked 에서 False 로 남기고 판정하지 않는다.
+    front_dir: 사용자가 정한 앞 방향 (1: 영상에서 x 가 큰 쪽이 앞 / -1: 작은 쪽 / 0: 코-엉덩이로 자동 판단)."""
     tr, knee = _col(df, "trunk"), _col(df, "knee")
     t = _col(df, "time_s")
     torso, hipx, nosex = _col(df, "torso"), _col(df, "hip_x"), _col(df, "nose_x")
@@ -139,6 +123,8 @@ def analyze_reps(df: pd.DataFrame, segments: dict) -> dict:
                 # MediaPipe 는 옆모습에서 왼발·오른발 이름을 바꿔 붙이는 일이 있어, 이름 대신 프레임마다 '더 앞에 있는 발'을 따라간다.
                 nh = (nosex[a:b + 1] - hipx[a:b + 1]) / tz
                 dirn = (1.0 if np.nanmedian(nh) > 0 else -1.0) if np.sum(~np.isnan(nh)) >= MIN_FOOT_FRAMES and abs(np.nanmedian(nh)) >= FACE_MIN_TORSO else None
+                if front_dir in (1, -1):
+                    dirn = float(front_dir)                                                  # 사용자가 앞 방향을 골랐으면 그대로 쓴다
                 lx, rx = ax["l"][a:b + 1], ax["r"][a:b + 1]
                 ly, ry = ay["l"][a:b + 1], ay["r"][a:b + 1]
                 lh = hy["l"][a:b + 1] if hy["l"] is not None else np.full(len(lx), np.nan)
@@ -200,13 +186,10 @@ def analyze_reps(df: pd.DataFrame, segments: dict) -> dict:
 EVENT_TYPES = ("trunk_sway", "front_foot", "return")      # apply() 가 summary["events"] 에 넣는 종류 (coach.py 가 type 으로 구분한다)
 
 
-def apply(summary: dict, df: pd.DataFrame, segments: dict, free: bool = True) -> dict:
+def apply(summary: dict, df: pd.DataFrame, segments: dict, front_dir: int = 0) -> dict:
     """몸통·앞발·복귀 감점을 안정성 점수에 넣는다 (stability_score 를 만들었을 때만).
-    free=True(깊이를 강제하지 않는 운동)이면 깊이 판정 필드를 지우고 깊이 재현성 감점도 뺀다.
-    free=False(깊이 목표를 쓰는 런지)이면 깊이 판정은 그대로 두고 아래 감점만 더한다.  segments: {회차: (시작 프레임, 끝 프레임)}"""
-    if free:
-        strip_depth(summary)
-    info = analyze_reps(df, segments)
+    깊이 판정은 그대로 두고 아래 감점만 더한다.  segments: {회차: (시작 프레임, 끝 프레임)}"""
+    info = analyze_reps(df, segments, front_dir)
     ev = [e for e in summary.get("events") or [] if e.get("type") not in EVENT_TYPES]     # 다시 호출해도 중복되지 않게 이전에 만든 런지 이벤트는 지운다
     for s in summary.get("set_summary") or []:
         d = s.get("stability_detail")
@@ -234,29 +217,6 @@ def apply(summary: dict, df: pd.DataFrame, segments: dict, free: bool = True) ->
         score = s.get("stability_score")
         if isinstance(score, (int, float)):
             score = score - sum(pen.get(n) or 0.0 for n in ("trunk_sway", "front_foot", "return"))
-            if free:
-                score += pen.get("depth") or 0.0                 # free 면 깊이 재현성은 감점하지 않는다
             s["stability_score"] = round(float(np.clip(score, 0.0, 100.0)), 1)
-        if free:
-            pen["depth"] = None
     summary["events"] = ev
     return summary
-
-
-def decision(summary: dict, pain_stop: bool) -> dict:
-    """개인화 엔진 대신 쓰는 세트 결정: 목표를 바꾸지 않고 안정성만 알려 준다 (통증이 크면 중단)."""
-    e = (summary.get("set_summary") or [{}])[0]
-    score = e.get("stability_score")
-    d = e.get("stability_detail") or {}
-    if pain_stop:
-        code, dec, msg = "pain_stop", "stop", "통증이 보고되어 오늘 운동은 여기서 멈추는 것을 권장합니다."
-    elif d.get("trunk_sway_reps"):
-        code, dec, msg = "trunk_sway", "free", "몸통이 흔들린 회차가 있어요. 상체를 세우고 천천히 내려갔다 올라오세요."
-    elif isinstance(score, (int, float)) and score < 50:
-        code, dec, msg = "low_stability", "free", "동작이 흔들렸어요. 속도를 줄이고 천천히 해 보세요."
-    elif isinstance(score, (int, float)) and score >= 85:
-        code, dec, msg = "stable", "free", "몸통과 무릎이 안정적이에요."
-    else:
-        code, dec, msg = "ok", "free", "깊이는 따로 정하지 않아요. 몸통을 세우고 무릎이 발끝 방향을 따르게 해 보세요."
-    return dict(set=e.get("set"), decision=dec, code=code, flags=[], delta_rom=0.0, next_angle_range_deg=None,
-                next_depth_deg=None, next_target_angle_deg=None, achievement_rate=None, message=msg)

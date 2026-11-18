@@ -50,7 +50,7 @@ PROVIDERS = {"mock", "claude", "openai"}
 # 운동 종류.  각도 계산·반복 횟수·코칭 기준은 '무릎 각도로 재는 운동'(스쿼트, 런지)만 만들어져 있다.
 # 나머지는 목록에 보이되 enabled=False 로 막아 둔다 (각도 정의·기준값·코칭 규칙이 생기면 켠다).
 # 런지: 같은 무릎 각도·반복 감지(130/160)와 깊이 판정(목표 90°)을 쓰고, 안정성에 몸통 흔들림(lunge.py)을 더한다.
-#       안정성의 협응(고관절-무릎) 판정은 스쿼트용이라 건너뛴다 (stab.py).  depth_enforced=False 인 운동은 깊이 판정을 쓰지 않는다 (지금은 없음).
+#       안정성의 협응(고관절-무릎) 판정은 스쿼트용이라 건너뛴다 (stab.py).
 EXERCISES = [
     {"id": "squat", "name": "스쿼트", "enabled": True, "joint": "knee", "view": "측면",
      "target_depth": 110, "target_low": 105, "target_high": 115, "tip": "어깨~발목이 모두 보이게 옆에서 촬영하세요."},
@@ -211,9 +211,9 @@ def add_stability(summary: dict, df: pd.DataFrame, user, exercise: str, front_di
     로그인했으면 DB 의 사용자 프로필로 이어서 계산하고 갱신한다.  꺼져 있거나 실패하면 요약을 그대로 돌려준다."""
     df = use_front_knee(df, exercise, front_dir)  # 요약을 만들 때와 같은(앞다리) 무릎각으로 안정성을 계산한다
     _ex = next((e for e in EXERCISES if e["id"] == exercise), None)
-    free, trunk = lunge.is_free(_ex), lunge.has_trunk(_ex) or lunge.is_free(_ex)
+    trunk = lunge.has_trunk(_ex)
     if not stab.enabled():
-        return lunge.apply(summary, df, {}, free) if free else summary
+        return summary
     prof = None
     if user:
         try:
@@ -228,13 +228,13 @@ def add_stability(summary: dict, df: pd.DataFrame, user, exercise: str, front_di
         except Exception:                      # 저장 실패가 분석 결과를 막지 않게
             import traceback
             traceback.print_exc()
-    if trunk:                                  # 몸통 흔들림을 점수에 넣는다 (깊이를 강제하지 않는 운동이면 깊이 필드도 지운다)
+    if trunk:                                  # 몸통·앞발·복귀 판정을 점수에 넣는다
         try:
             knee = pd.to_numeric(df["knee"], errors="coerce").to_numpy(float)
             segs = stab._st.rep_segments(knee)
         except Exception:
             segs = {}
-        out = lunge.apply(out, df, segs, free)
+        out = lunge.apply(out, df, segs, front_dir)
     return out
 
 
@@ -259,11 +259,8 @@ def get_process_video():
 
 def finish_upload(user, summary: dict, feedback: dict, exercise: str, provider: str, mode: str, use_saved: bool) -> dict:
     """업로드류 분석의 응답을 만든다. 로그인했으면 저장된 상태에서 이어 계산하고 결과를 DB 에 저장한다."""
-    if lunge.is_free(next((e for e in EXERCISES if e["id"] == exercise), None)):
-        pers, new_state = None, None            # 깊이 목표가 없는 운동은 다음 세트 목표(개인화)를 만들지 않는다
-    else:
-        saved = db.get_state(user["id"], exercise)[0] if (user and use_saved) else None
-        pers, new_state = personal.for_upload(summary, exercise, saved)
+    saved = db.get_state(user["id"], exercise)[0] if (user and use_saved) else None
+    pers, new_state = personal.for_upload(summary, exercise, saved)
     out = {"summary": summary, "feedback": feedback, "personalization": pers, "saved": False}
     if user:
         try:
@@ -557,21 +554,13 @@ def analyze_set(req: SetRequest, request: Request):
                                  f"{pu.UP_TH:g}° 위로 올라오는 동작이 필요합니다. 전신이 보이는지 확인하고 세트를 다시 하세요.")
     summary = add_stability(summary, df, user, exercise, front_dir)      # 반복이 인식된 세트만 사용자 프로필에 반영한다
     sets = summary.get("set_summary") or []                    # 점수가 바뀐 요약의 세트를 DB 에 저장한다
-    free = lunge.is_free(next((e for e in EXERCISES if e["id"] == exercise), None))
-    if free:                                                   # 깊이 목표가 없는 운동: 개인화 엔진을 쓰지 않는다
-        try:
-            stop = personal.pain_level(req.pain_0_10) >= 2
-        except (ValueError, TypeError) as e:
-            raise HTTPException(400, f"통증 입력이 올바르지 않습니다: {e}")
-        decs, new_state = [lunge.decision(summary, stop)], None
-    else:
-        saved = db.get_state(user["id"], exercise)[0] if (user and req.use_saved and not req.state) else None
-        try:
-            base = req.state or saved
-            state = personal.state_from_dict(base) if base else personal.initial_state(exercise, target)
-            new_state, decs = personal.step_sets(summary, state, req.pain_0_10, exercise)
-        except (ValueError, KeyError, TypeError) as e:
-            raise HTTPException(400, f"개인화 계산 입력이 올바르지 않습니다: {e}")
+    saved = db.get_state(user["id"], exercise)[0] if (user and req.use_saved and not req.state) else None
+    try:
+        base = req.state or saved
+        state = personal.state_from_dict(base) if base else personal.initial_state(exercise, target)
+        new_state, decs = personal.step_sets(summary, state, req.pain_0_10, exercise)
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, f"개인화 계산 입력이 올바르지 않습니다: {e}")
     out = {"summary": summary,
            "personalization": dict(decs[-1], state=None if new_state is None else personal.json_safe(new_state.to_dict())),
            "frames": int(len(df)), "duration_s": float(df["time_s"].iloc[-1]), "saved": False}

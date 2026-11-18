@@ -155,7 +155,7 @@ uvicorn server.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile key.pem --ssl-c
 ## 테스트
 
 ```bash
-python -m server.test_server        # 199개 (저장소 루트에서). MediaPipe 없이 가짜 분석기로 동작, httpx 필요. JS 에 기준값이 복사되어 있지 않은지도 검사
+python -m server.test_server        # 198개 (저장소 루트에서). MediaPipe 없이 가짜 분석기로 동작, httpx 필요. JS 에 기준값이 복사되어 있지 않은지도 검사
 node server/test_core.mjs           # Node.js 와 python 필요. JS 이식(fitcue_core.js)이 pose_utils.py 의 기준값으로 fitcue-data/test_vectors.json 과 같은 값을 내는지, test_vectors.json 이 최신 기준값으로 만들어졌는지
 ```
 
