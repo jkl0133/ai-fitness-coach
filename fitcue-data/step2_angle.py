@@ -86,7 +86,8 @@ def process_video(source, out_csv, show=True):
 
             row = dict(frame=frame_no, time_s=round(frame_no / fps, 3), side="",
                        knee=np.nan, hip=np.nan, trunk=np.nan, ankle=np.nan,
-                       vis_shoulder=np.nan, vis_hip=np.nan, vis_knee=np.nan, vis_ankle=np.nan)
+                       vis_shoulder=np.nan, vis_hip=np.nan, vis_knee=np.nan, vis_ankle=np.nan,
+                       **{c: np.nan for c in pu.FOOT_COLS})
 
             if res.pose_landmarks:
                 lms = res.pose_landmarks.landmark
@@ -102,6 +103,7 @@ def process_video(source, out_csv, show=True):
                 for k in ("shoulder", "hip", "knee", "ankle"):
                     row[f"vis_{k}"] = round(float(V[k]), 3)
 
+                row.update(pu.foot_features([(lm.x, lm.y) for lm in lms], [lm.visibility for lm in lms], side_name, w, h))   # 발 위치 (런지 안정성용)
                 angles = pu.compute_angles(P, V, VIS)
                 vals = {name.capitalize(): val for name, val in angles.items() if not np.isnan(val)}
 

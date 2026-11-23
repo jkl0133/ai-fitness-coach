@@ -14,6 +14,7 @@ FitCue - LLM 코칭 피드백 생성 예제
     python coach.py ../fitcue-data/session_summary.json                                   # step5 결과 바로 사용
 
 ※ 각도는 step5와 같은 '내각' 기준 (서 있으면 180°, 숫자가 클수록 덜 앉은 것)
+※ 런지(exercise: "lunge")는 앞무릎 각도 기준이고, events 에 런지 전용 type(front_foot/trunk_sway/return)이 추가로 들어옴
 """
 import argparse
 import json
@@ -35,6 +36,23 @@ PAIN_STOP_LEVEL = 4        # 통증 0~10 중 이 값 이상이면 중단 안내 
 MIN_POSE_CONFIDENCE = 0.6  # 이보다 낮은 세트는 자세 판단에서 제외 (PORTING_SPEC 9장의 가정값과 동일)
 FATIGUE_DEG = 8.0          # 세트 안에서 뒤 2회 평균 최저각이 앞 2회보다 이만큼 커지면(덜 앉으면) 피로 패턴
 TOO_DEEP_MARGIN = 30.0     # 최저 무릎각이 '목표 깊이 - 이 값'보다 작으면(30° 넘게 깊으면) '너무 깊게' 경고
+
+# ---- 런지 기준 (앞무릎 내각) ----
+LUNGE_START_TARGET = 100.0  # 요약에 목표가 없을 때 쓰는 시작 목표
+LUNGE_MIN_TARGET = 90.0     # 이보다 깊은 목표는 안내하지 않음(목표가 더 작게 들어와도 90°로 올림)
+LUNGE_DEEP_LIMIT = 90.0     # 앞무릎 최저각이 이보다 작으면 '과하게 굽힘' 경고
+
+# 런지 전용 이벤트(step5 events). 감지 기준값은 직접 찍은 몇 세트로만 맞춘 임시값이라 문구는 단정하지 않는다.
+#   type: (플래그 이름, {cause: 설명})  ※ 딕셔너리 순서 = 부상 위험이 큰 순서
+LUNGE_EVENTS = {
+    "front_foot": ("앞발 불안정", {"heel": "앞발 뒤꿈치가 들림",
+                                  "slide": "앞발이 미끄러짐"}),
+    "trunk_sway": ("몸통 흔들림", {"range": "한 회차 안에서 몸통 각도 변화가 큼",
+                                  "sudden": "몸통 각도가 갑자기 바뀜",
+                                  "shake": "몸통이 방향을 자주 바꾸며 흔들림"}),
+    "return": ("복귀 불안정", {"trunk": "올라올 때 몸통이 흔들림",
+                              "foot": "올라온 뒤 두 발 간격이 달라짐"}),
+}
 
 
 # ---------------------------------------------------------------------------
@@ -84,8 +102,36 @@ def get_reach_reps(s: dict, depth: float | None) -> int | None:
     return sum(1 for r in s.get("reps_detail", []) if r["min_knee"] <= depth)
 
 
+def is_lunge(summary_or_analysis: dict) -> bool:
+    return str(summary_or_analysis.get("exercise") or "").lower() == "lunge"
+
+
+def lunge_event_flags(events: list) -> tuple[list, dict]:
+    """런지 이벤트 → 플래그 문자열 목록, 원인별 횟수.
+    플래그 예: '앞발 불안정(front_foot): [2, 4]회차 - 앞발 뒤꿈치가 들림(heel) 2회 [임시 기준]'"""
+    flags, counts = [], {}
+    for etype, (name, causes) in LUNGE_EVENTS.items():
+        evs = [e for e in events if e.get("type") == etype]
+        if not evs:
+            continue
+        cause_n = {}
+        for e in evs:
+            for c in e.get("cause") or []:
+                cause_n[c] = cause_n.get(c, 0) + 1
+        # 많이 나온 원인부터 (mock 은 첫 번째 원인으로 문구를 고름)
+        ordered = sorted(cause_n.items(), key=lambda kv: -kv[1])
+        detail = ", ".join(f"{causes.get(c, c)}({c}) {n}회" for c, n in ordered) or "원인 정보 없음"
+        reps = sorted({e["rep"] for e in evs})
+        flags.append(f"{name}({etype}): {reps}회차 - {detail} [임시 기준]")
+        counts[etype] = {"events": len(evs), "causes": dict(ordered)}
+    return flags, counts
+
+
 def analyze(summary: dict, ctx: dict) -> dict:
+    lunge = is_lunge(summary)
     depth = get_target_depth(summary)
+    if lunge:
+        depth = max(depth if depth is not None else LUNGE_START_TARGET, LUNGE_MIN_TARGET)
 
     sets = summary.get("set_summary", [])
     used = [s for s in sets if (s.get("pose_confidence") or 0) >= MIN_POSE_CONFIDENCE and s.get("reps")]
@@ -102,7 +148,13 @@ def analyze(summary: dict, ctx: dict) -> dict:
         if len(d) >= 4 and (sum(d[-2:]) / 2) - (sum(d[:2]) / 2) >= FATIGUE_DEG:
             fatigue.append(f"{s['set']}세트 {d[0]}°→{d[-1]}°")
     if fatigue:
-        flags.append(f"피로 패턴: 세트 후반으로 갈수록 최저 무릎각이 커짐(덜 앉음) - {', '.join(fatigue)}")
+        what = "앞무릎 최저각이 커짐(덜 굽힘)" if lunge else "최저 무릎각이 커짐(덜 앉음)"
+        flags.append(f"피로 패턴: 세트 후반으로 갈수록 {what} - {', '.join(fatigue)}")
+    # (a-2) 런지 전용: 앞발 → 몸통 → 복귀 순 (스쿼트에서는 이 type 들을 보지 않음)
+    event_counts = {}
+    if lunge:
+        lf, event_counts = lunge_event_flags(events)
+        flags.extend(lf)
     tremor = [e["rep"] for e in events if e["type"] == "tremor"]
     pause = [e["rep"] for e in events if e["type"] == "pause"]
     if tremor:
@@ -110,16 +162,24 @@ def analyze(summary: dict, ctx: dict) -> dict:
     if pause:
         flags.append(f"중간 멈춤(pause): {pause}회차")
     # (b) 목표 깊이 기준 (내각: 클수록 얕음)
-    #     - 깊이 부족: 최저각 > 목표 깊이
-    #     - 너무 깊게: 최저각 < 목표 깊이 - 30° (횟수는 달성으로 세고 경고만)
+    #     스쿼트 - 깊이 부족: 최저각 > 목표 깊이 / 너무 깊게: 최저각 < 목표 깊이 - 30°
+    #     런지   - 굽힘 부족: 앞무릎 최저각 > 목표 / 과하게 굽힘: 앞무릎 최저각 < 90°
+    #     (너무 깊은 회차도 횟수는 달성으로 세고 경고만)
+    deep_limit = None
     if depth is not None:
-        deep_limit = depth - TOO_DEEP_MARGIN
+        deep_limit = LUNGE_DEEP_LIMIT if lunge else depth - TOO_DEEP_MARGIN
         too_deep = [rep for _, rep, m in rep_mins if m < deep_limit]
         too_shallow = [rep for _, rep, m in rep_mins if m > depth]
-        if too_deep:
-            flags.append(f"너무 깊게 앉음: {too_deep}회차 (최저각 < {deep_limit:g}°, 목표 깊이보다 {TOO_DEEP_MARGIN:g}° 초과)")
-        if too_shallow:
-            flags.append(f"깊이 부족: {too_shallow}회차 (최저각 > 목표 깊이 {depth:g}°)")
+        if lunge:
+            if too_deep:
+                flags.append(f"앞무릎 과하게 굽힘: {too_deep}회차 (앞무릎 최저각 < {deep_limit:g}°)")
+            if too_shallow:
+                flags.append(f"앞무릎 굽힘 부족: {too_shallow}회차 (앞무릎 최저각 > 목표 {depth:g}°)")
+        else:
+            if too_deep:
+                flags.append(f"너무 깊게 앉음: {too_deep}회차 (최저각 < {deep_limit:g}°, 목표 깊이보다 {TOO_DEEP_MARGIN:g}° 초과)")
+            if too_shallow:
+                flags.append(f"깊이 부족: {too_shallow}회차 (최저각 > 목표 깊이 {depth:g}°)")
 
     total = sum(s["reps"] for s in used)
     per_set_reach = {s["set"]: get_reach_reps(s, depth) for s in used}
@@ -131,9 +191,10 @@ def analyze(summary: dict, ctx: dict) -> dict:
     mins = [m for *_, m in rep_mins]
     return {
         "exercise": summary.get("exercise"),
-        "angle_definition": "내각(서 있으면 180°, 작을수록 깊게 앉음)",
+        "angle_definition": "앞무릎 내각(서 있으면 180°, 작을수록 많이 굽힘)" if lunge
+                            else "내각(서 있으면 180°, 작을수록 깊게 앉음)",
         "target_depth_deg": depth,
-        "too_deep_limit_deg": depth - TOO_DEEP_MARGIN if depth is not None else None,
+        "too_deep_limit_deg": deep_limit,
         "total_reps": total,
         "reach_reps": reach if depth is not None else None,
         "reach_rate": rate,
@@ -142,6 +203,7 @@ def analyze(summary: dict, ctx: dict) -> dict:
                      "stability_score": s.get("stability_score")} for s in used],
         "skipped_sets_low_confidence": skipped,
         "flags": flags,
+        **({"lunge_events": event_counts} if lunge else {}),  # 런지 이벤트 type별 횟수·원인 (임시 기준값)
         "trend": {"previous": history,
                   "reach_rate_change": round(rate - prev_rate, 2)
                   if rate is not None and prev_rate is not None else None},
@@ -201,25 +263,83 @@ def call_openai(user_msg: str) -> str:
     return resp.choices[0].message.content
 
 
+MOCK_CUES_SQUAT = {
+    "피로": ("세트 후반 자세 무너짐", "앉는 깊이가 얕아지기 시작하면 세트를 끊고 30초 쉬세요"),
+    "흔들림": ("내려갈 때 흔들림", "속도를 늦춰 3초 동안 천천히 내려가세요"),
+    "중간 멈춤": ("동작 중간에 멈춤", "한 번에 끝까지 내려갔다가 바로 올라오세요"),
+    "너무 깊게": ("너무 깊게 앉음", "목표 깊이까지만 내려간 뒤 바로 올라오세요"),
+    "깊이 부족": ("앉는 깊이 부족", "의자에 앉듯 엉덩이를 조금 더 뒤로 빼며 내려가세요"),
+}
+
+# 런지: 이벤트는 임시 기준값으로 감지하므로 '~로 보여요 / ~해 보세요' 말투
+MOCK_CUES_LUNGE = {
+    "피로": ("세트 후반 자세 무너짐", "앞무릎이 덜 굽혀지기 시작하면 세트를 끊고 30초 쉬세요"),
+    "앞발 불안정": {
+        "heel": ("앞발 뒤꿈치가 들린 것으로 보여요", "앞발 뒤꿈치로 바닥을 누른다는 느낌으로 내려가 보세요"),
+        "slide": ("앞발이 미끄러진 것으로 보여요", "미끄럽지 않은 바닥에서 앞발을 단단히 딛고 해 보세요"),
+    },
+    "몸통 흔들림": {
+        "range": ("내려가는 동안 몸통 각도가 많이 바뀐 것 같아요", "상체를 곧게 세운 채 천천히 내려가 보세요"),
+        "sudden": ("몸통이 갑자기 기울어진 순간이 있었어요", "한 박자 천천히, 상체가 쏠리지 않게 내려가 보세요"),
+        "shake": ("몸통이 앞뒤로 흔들린 것 같아요", "배에 살짝 힘을 주고 상체를 고정한 채 움직여 보세요"),
+    },
+    "복귀 불안정": {
+        "trunk": ("올라올 때 몸통이 흔들린 것 같아요", "올라올 때도 상체를 세운 채 천천히 일어나 보세요"),
+        "foot": ("올라온 뒤 발 간격이 달라진 것 같아요", "올라온 뒤 처음 발 간격으로 돌아왔는지 확인하고 다음 회차를 시작해 보세요"),
+    },
+    "흔들림": ("내려갈 때 흔들림", "속도를 늦춰 3초 동안 천천히 내려가 보세요"),
+    "중간 멈춤": ("동작 중간에 멈춤", "한 번에 끝까지 내려갔다가 바로 올라와 보세요"),
+    "앞무릎 과하게 굽힘": ("앞무릎이 90°보다 더 굽혀짐", "앞무릎이 직각쯤 되는 지점에서 멈추고 올라와 보세요"),
+    "앞무릎 굽힘 부족": ("앞무릎 굽힘 부족", "뒤 무릎을 바닥 쪽으로 곧게 조금 더 내려 보세요"),
+}
+
+
+def pick_cue(flag: str, cues: dict) -> tuple[str, str] | None:
+    for key, val in cues.items():
+        if not flag.startswith(key):
+            continue
+        if isinstance(val, tuple):
+            return val
+        # 원인별 문구: 플래그에 가장 먼저 적힌(가장 많은) 원인을 사용
+        found = [(flag.find(f"({c})"), c) for c in val if f"({c})" in flag]
+        return val[min(found)[1]] if found else next(iter(val.values()))
+    return None
+
+
+def mock_good_points(analysis: dict) -> list[str]:
+    """수치에 근거한 잘한 점 (운동별 문구 분리)."""
+    lunge = is_lunge(analysis)
+    pts = []
+    reach, depth = analysis.get("reach_reps"), analysis.get("target_depth_deg")
+    if reach:
+        pts.append(f"앞무릎을 목표 각도({depth:g}°)까지 굽힌 회차가 {reach}회 있었어요" if lunge
+                   else f"목표 깊이({depth:g}°)까지 내려간 회차가 {reach}회 있었어요")
+    if lunge:
+        ev = analysis.get("lunge_events") or {}
+        if "front_foot" not in ev:
+            pts.append("앞발이 바닥을 안정적으로 딛고 있었어요")
+        elif "trunk_sway" not in ev:
+            pts.append("내려가는 동안 상체를 잘 세우고 있었어요")
+    if not pts:
+        pts.append(f"{analysis['total_reps']}회를 끝까지 해냈어요")
+    return pts
+
+
 def call_mock(analysis: dict) -> str:
     """API 키 없이 파이프라인을 시연하기 위한 템플릿 응답."""
-    cues = {
-        "피로": ("세트 후반 자세 무너짐", "앉는 깊이가 얕아지기 시작하면 세트를 끊고 30초 쉬세요"),
-        "흔들림": ("내려갈 때 흔들림", "속도를 늦춰 3초 동안 천천히 내려가세요"),
-        "중간 멈춤": ("동작 중간에 멈춤", "한 번에 끝까지 내려갔다가 바로 올라오세요"),
-        "너무 깊게": ("너무 깊게 앉음", "목표 깊이까지만 내려간 뒤 바로 올라오세요"),
-        "깊이 부족": ("앉는 깊이 부족", "의자에 앉듯 엉덩이를 조금 더 뒤로 빼며 내려가세요"),
-    }
+    lunge = is_lunge(analysis)
+    cues = MOCK_CUES_LUNGE if lunge else MOCK_CUES_SQUAT
     corrections = []
     for f in analysis["flags"]:
-        for key, (issue, cue) in cues.items():
-            if f.startswith(key) and len(corrections) < 2:
-                corrections.append({"issue": issue, "cue": cue, "evidence": f})
+        hit = pick_cue(f, cues)
+        if hit and len(corrections) < 2:
+            corrections.append({"issue": hit[0], "cue": hit[1], "evidence": f})
     rate = analysis["reach_rate"]
+    goal = "목표 앞무릎 각도" if lunge else "목표 깊이"
     return json.dumps({
-        "summary": f"{analysis['total_reps']}회 중 목표 깊이 달성률 {int(rate * 100)}%" if rate is not None
+        "summary": f"{analysis['total_reps']}회 중 {goal} 달성률 {int(rate * 100)}%" if rate is not None
                    else f"{analysis['total_reps']}회 완료",
-        "good_points": ["첫 세트 초반에는 목표 깊이까지 안정적으로 내려갔어요"],
+        "good_points": mock_good_points(analysis),
         "corrections": corrections,
         "next_session": "5회 x 2세트, 세트 사이 30초 휴식",
         "alternative_exercise": None,

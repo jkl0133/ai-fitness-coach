@@ -29,6 +29,7 @@ from collections import defaultdict, deque
 from pathlib import Path
 from typing import List, Optional
 
+import numpy as np
 import pandas as pd
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
@@ -43,15 +44,19 @@ sys.path.insert(0, str(ROOT / "LLM_coaching"))
 import pose_utils as pu                       # noqa: E402  (기준값의 유일한 출처)
 from step5_session_summary import summarize  # noqa: E402
 from coach import generate_feedback          # noqa: E402
-from server import db, personal, stab        # noqa: E402  (db: 기록 저장, personal: 다음 세트 목표, stab: 안정성)
+from server import db, lunge, personal, stab  # noqa: E402  (db: 기록 저장, personal: 다음 세트 목표, stab: 안정성, lunge: 깊이 없는 운동)
 
 PROVIDERS = {"mock", "claude", "openai"}
-# 운동 종류.  지금 각도 계산·반복 횟수·코칭 기준은 스쿼트(무릎 각도)만 만들어져 있다.
-# 다른 운동은 목록에 보이되 enabled=False 로 막아 둔다 (각도 정의·기준값·코칭 규칙이 생기면 켠다).
+# 운동 종류.  각도 계산·반복 횟수·코칭 기준은 '무릎 각도로 재는 운동'(스쿼트, 런지)만 만들어져 있다.
+# 나머지는 목록에 보이되 enabled=False 로 막아 둔다 (각도 정의·기준값·코칭 규칙이 생기면 켠다).
+# 런지: 같은 무릎 각도·반복 감지(130/160)와 깊이 판정(목표 90°)을 쓰고, 안정성에 몸통 흔들림(lunge.py)을 더한다.
+#       안정성의 협응(고관절-무릎) 판정은 스쿼트용이라 건너뛴다 (stab.py).
 EXERCISES = [
     {"id": "squat", "name": "스쿼트", "enabled": True, "joint": "knee", "view": "측면",
-     "target_depth": 110, "target_low": 105, "target_high": 115, "tip": "어깨~발목이 모두 보이게 옆에서 촬영하세요."},
-    {"id": "lunge", "name": "런지", "enabled": False},
+     "target_depth": 110, "target_low": 105, "target_high": 115, "tip": "카메라를 몸의 옆(측면)에 두고 어깨~발목이 모두 보이게 촬영하세요. 정면·대각선이면 판정이 부정확해요."},
+    {"id": "lunge", "name": "런지", "enabled": True, "joint": "knee", "view": "측면", "trunk_sway": True, "front_knee": True,
+     "target_depth": 100, "target_low": 95, "target_high": 105, "min_depth": 90,
+     "tip": "카메라를 몸의 옆(측면)에 두고 어깨~발목이 모두 보이게 촬영하세요. 정면·대각선이면 판정이 부정확해요. 100°에서 시작해 점점 90°(정상 런지 깊이)까지 내려가고, 90° 밑으로는 목표를 낮추지 않습니다. 몸통은 세운 채 유지하세요."},
     {"id": "deadlift", "name": "데드리프트", "enabled": False},
     {"id": "pushup", "name": "푸시업", "enabled": False},
 ]
@@ -154,6 +159,13 @@ def check_reps(n: int) -> int:
     return n
 
 
+def check_front_dir(v) -> int:
+    """앞 방향: 0 자동, 1 영상 오른쪽(x 큰 쪽)이 앞, -1 왼쪽이 앞."""
+    if v in (0, 1, -1):
+        return int(v)
+    raise HTTPException(400, "front_dir 는 0(자동), 1(오른쪽이 앞), -1(왼쪽이 앞) 중 하나여야 합니다.")
+
+
 def check_exercise(exercise: str) -> str:
     ex = next((e for e in EXERCISES if e["id"] == exercise), None)
     if ex is None:
@@ -163,7 +175,23 @@ def check_exercise(exercise: str) -> str:
     return exercise
 
 
-def make_summary(df: pd.DataFrame, target, reps_per_set, exercise: str = "squat") -> dict:
+def use_front_knee(df: pd.DataFrame, exercise: str, front_dir: int = 0) -> pd.DataFrame:
+    """런지: knee 열을 '앞다리' 무릎각으로 바꾼다 (화면과 같은 규칙, pose_utils.front_knee).
+    카메라에 가까운 쪽이 뒷다리일 수 있어서다.  양쪽 무릎·발 위치 열이 없는 예전 CSV 는 그대로 둔다.  프레임별로 못 정하면 기존 값을 쓴다."""
+    ex = next((e for e in EXERCISES if e["id"] == exercise), None)
+    need = ("lknee", "rknee", "lank_x", "rank_x", "hip_x", "torso")
+    if not (ex and ex.get("front_knee")) or any(c not in df for c in need):
+        return df
+    cols = {c: pd.to_numeric(df[c], errors="coerce").to_numpy(float) for c in need}
+    tr = pu.FrontKneeTracker(front_dir)           # front_dir: 사용자가 알려 준 앞 방향(+1/-1, 0 이면 자동). 프레임 순서대로 (앞다리 방향을 내려갈 때 한 번 정해 고정한다)
+    front = np.array([tr.update(*(cols[c][i] for c in need)) for i in range(len(df))], float)
+    df = df.copy()
+    df["knee"] = np.where(np.isnan(front), pd.to_numeric(df["knee"], errors="coerce").to_numpy(float), front)
+    return df
+
+
+def make_summary(df: pd.DataFrame, target, reps_per_set, exercise: str = "squat", front_dir: int = 0) -> dict:
+    df = use_front_knee(df, exercise, front_dir)
     if "knee" not in df or not ("time_s" in df or "frame" in df):
         raise HTTPException(400, "각도 데이터에 knee 열과 time_s(또는 frame) 열이 필요합니다.")
     if len(df) < MIN_FRAMES:
@@ -178,9 +206,12 @@ def make_summary(df: pd.DataFrame, target, reps_per_set, exercise: str = "squat"
         raise HTTPException(422, f"요약을 만들 수 없습니다: {e}")
 
 
-def add_stability(summary: dict, df: pd.DataFrame, user, exercise: str) -> dict:
+def add_stability(summary: dict, df: pd.DataFrame, user, exercise: str, front_dir: int = 0) -> dict:
     """세트 요약의 stability_score 를 사용자별 기준(stability/)으로 다시 계산해 넣는다.
     로그인했으면 DB 의 사용자 프로필로 이어서 계산하고 갱신한다.  꺼져 있거나 실패하면 요약을 그대로 돌려준다."""
+    df = use_front_knee(df, exercise, front_dir)  # 요약을 만들 때와 같은(앞다리) 무릎각으로 안정성을 계산한다
+    _ex = next((e for e in EXERCISES if e["id"] == exercise), None)
+    trunk = lunge.has_trunk(_ex)
     if not stab.enabled():
         return summary
     prof = None
@@ -197,6 +228,13 @@ def add_stability(summary: dict, df: pd.DataFrame, user, exercise: str) -> dict:
         except Exception:                      # 저장 실패가 분석 결과를 막지 않게
             import traceback
             traceback.print_exc()
+    if trunk:                                  # 몸통·앞발·복귀 판정을 점수에 넣는다
+        try:
+            knee = pd.to_numeric(df["knee"], errors="coerce").to_numpy(float)
+            segs = stab._st.rep_segments(knee)
+        except Exception:
+            segs = {}
+        out = lunge.apply(out, df, segs, front_dir)
     return out
 
 
@@ -280,13 +318,14 @@ def health():
 @app.post("/api/analyze-video", dependencies=[Depends(require_key)])
 def analyze_video(
     request: Request,
-    video: UploadFile = File(..., description="스쿼트 측면 영상"),
+    video: UploadFile = File(..., description="운동 측면 영상"),
     target_low: Optional[float] = Form(None),
     target_high: Optional[float] = Form(None),
     reps_per_set: int = Form(0),
     provider: str = Form("mock"),          # mock | claude | openai
     context: Optional[str] = Form(None),   # context.json 내용 (선택)
     exercise: str = Form("squat"),
+    front_dir: int = Form(0),              # 런지: 앞발이 영상의 어느 쪽인지 (0 자동 / 1 오른쪽 / -1 왼쪽)
     use_saved: bool = Form(True),          # 로그인했을 때 저장된 개인화 상태에서 이어서 계산할지
 ):
     """영상 업로드 -> step2(각도) -> step5(요약) -> coach(피드백) 한 번에."""
@@ -298,6 +337,7 @@ def analyze_video(
         raise HTTPException(400, f"지원하지 않는 영상 형식입니다: {ext or '(확장자 없음)'}")
     target, reps_per_set = check_target(target_low, target_high), check_reps(reps_per_set)
     exercise = check_exercise(exercise)
+    front_dir = check_front_dir(front_dir)
     ctx = parse_context(context)
     process_video = get_process_video()
     check_provider(provider, request)      # 한도 차감은 입력 검사를 다 통과한 뒤에
@@ -325,7 +365,7 @@ def analyze_video(
         raise HTTPException(422, "영상을 읽지 못했습니다. 아이폰 기본 형식(HEVC)이면 "
                                  "설정 > 카메라 > 포맷 > '호환성 우선'으로 다시 촬영해 보세요.")
 
-    summary = add_stability(make_summary(df, target, reps_per_set, exercise), df, user, exercise)
+    summary = add_stability(make_summary(df, target, reps_per_set, exercise, front_dir), df, user, exercise, front_dir)
     return finish_upload(user, summary, make_feedback(summary, ctx, provider), exercise, provider, "upload", use_saved)
 
 
@@ -339,12 +379,14 @@ def analyze_csv(
     provider: str = Form("mock"),
     context: Optional[str] = Form(None),
     exercise: str = Form("squat"),
+    front_dir: int = Form(0),              # 런지: 앞발이 영상의 어느 쪽인지 (0 자동 / 1 오른쪽 / -1 왼쪽)
     use_saved: bool = Form(True),
 ):
     """이미 만든 angles.csv 로 요약 + 피드백 (mediapipe 없이도 동작)."""
     user = current_user(request)
     target, reps_per_set = check_target(target_low, target_high), check_reps(reps_per_set)
     exercise = check_exercise(exercise)
+    front_dir = check_front_dir(front_dir)
     ctx = parse_context(context)
     raw = csv.file.read(MAX_CSV + 1)
     if len(raw) > MAX_CSV:
@@ -353,13 +395,13 @@ def analyze_csv(
         df = pd.read_csv(io.BytesIO(raw))
     except Exception:
         raise HTTPException(400, "CSV 를 읽을 수 없습니다 (비어 있거나 형식이 다릅니다).")
-    summary = add_stability(make_summary(df, target, reps_per_set, exercise), df, user, exercise)
+    summary = add_stability(make_summary(df, target, reps_per_set, exercise, front_dir), df, user, exercise, front_dir)
     check_provider(provider, request)
     return finish_upload(user, summary, make_feedback(summary, ctx, provider), exercise, provider, "csv", use_saved)
 
 
 CSV_COLS = ["frame", "time_s", "side", "knee", "hip", "trunk", "ankle",
-            "vis_shoulder", "vis_hip", "vis_knee", "vis_ankle"]
+            "vis_shoulder", "vis_hip", "vis_knee", "vis_ankle"] + list(pu.FOOT_COLS)   # 마지막 열들은 발 위치(런지용, 없으면 비움)
 MAX_ROWS = 200_000
 
 
@@ -377,7 +419,7 @@ def rows_to_df(rows: list) -> pd.DataFrame:
     df["time_s"] = pd.to_numeric(df["time_s"], errors="coerce")
     if df["time_s"].isna().any() or not df["time_s"].is_monotonic_increasing:
         raise HTTPException(400, "time_s 가 올바르지 않습니다 (숫자이며 증가해야 함).")
-    for c in ("knee", "hip", "trunk", "ankle"):
+    for c in ["knee", "hip", "trunk", "ankle"] + list(pu.FOOT_COLS):
         df[c] = pd.to_numeric(df[c], errors="coerce")
     return df
 
@@ -391,6 +433,7 @@ class RowsRequest(BaseModel):
     context: dict = {}
     exercise: str = "squat"
     use_saved: bool = True
+    front_dir: int = 0                     # 런지: 앞발이 영상의 어느 쪽인지 (0 자동 / 1 오른쪽 / -1 왼쪽)
 
 
 @app.post("/api/analyze-rows", dependencies=[Depends(require_key)])
@@ -399,8 +442,9 @@ def analyze_rows(req: RowsRequest, request: Request):
     user = current_user(request)
     target, reps_per_set = check_target(req.target_low, req.target_high), check_reps(req.reps_per_set)
     exercise = check_exercise(req.exercise)
+    front_dir = check_front_dir(req.front_dir)
     df = rows_to_df(req.rows)
-    summary = add_stability(make_summary(df, target, reps_per_set, exercise), df, user, exercise)
+    summary = add_stability(make_summary(df, target, reps_per_set, exercise, front_dir), df, user, exercise, front_dir)
     check_provider(req.provider, request)
     out = finish_upload(user, summary, make_feedback(summary, req.context, req.provider), exercise, req.provider, "rows", req.use_saved)
     return dict(out, frames=int(len(df)), duration_s=float(df["time_s"].iloc[-1]))
@@ -453,7 +497,7 @@ def me_state(request: Request, exercise: str = "squat"):
     if not state:
         return {"saved": False}
     try:
-        return {"saved": True, "next_angle_range_deg": personal.range_of_state(state), "updated_at": updated,
+        return {"saved": True, "next_angle_range_deg": personal.range_of_state(state, exercise), "updated_at": updated,
                 "sets_recorded": len(state.get("history", []))}
     except ValueError:
         return {"saved": False}
@@ -488,6 +532,7 @@ class SetRequest(BaseModel):
     target_high: float
     state: Optional[dict] = None           # 직전 응답의 personalization.state (첫 세트는 없음)
     pain_0_10: Optional[float] = None      # 이번 세트 중 입력한 가장 강한 통증 (없으면 생략)
+    front_dir: int = 0                     # 런지: 앞발이 영상의 어느 쪽인지 (0 자동 / 1 오른쪽 / -1 왼쪽)
     use_saved: bool = True                 # 첫 세트에서 로그인한 사용자의 저장된 상태를 이어받을지
     session_id: Optional[int] = None       # 로그인했을 때: 직전 응답의 session_id (첫 세트는 없음)
 
@@ -498,30 +543,33 @@ def analyze_set(req: SetRequest, request: Request):
     user = current_user(request)
     target = check_target(req.target_low, req.target_high)
     exercise = check_exercise(req.exercise)
+    front_dir = check_front_dir(req.front_dir)
     if req.pain_0_10 is not None and not 0 <= req.pain_0_10 <= 10:
         raise HTTPException(400, "pain_0_10 은 0~10 이어야 합니다.")
     df = rows_to_df(req.rows)
-    summary = make_summary(df, target, 0, exercise)
+    summary = make_summary(df, target, 0, exercise, front_dir)
     sets = summary.get("set_summary") or []
     if not sets or not sets[0].get("reps"):
         raise HTTPException(422, f"반복이 인식되지 않았습니다. 무릎각이 {pu.DOWN_TH:g}° 아래로 내려갔다가 "
                                  f"{pu.UP_TH:g}° 위로 올라오는 동작이 필요합니다. 전신이 보이는지 확인하고 세트를 다시 하세요.")
-    summary = add_stability(summary, df, user, exercise)      # 반복이 인식된 세트만 사용자 프로필에 반영한다
+    summary = add_stability(summary, df, user, exercise, front_dir)      # 반복이 인식된 세트만 사용자 프로필에 반영한다
     sets = summary.get("set_summary") or []                    # 점수가 바뀐 요약의 세트를 DB 에 저장한다
     saved = db.get_state(user["id"], exercise)[0] if (user and req.use_saved and not req.state) else None
     try:
         base = req.state or saved
         state = personal.state_from_dict(base) if base else personal.initial_state(exercise, target)
-        new_state, decs = personal.step_sets(summary, state, req.pain_0_10)
+        new_state, decs = personal.step_sets(summary, state, req.pain_0_10, exercise)
     except (ValueError, KeyError, TypeError) as e:
         raise HTTPException(400, f"개인화 계산 입력이 올바르지 않습니다: {e}")
-    out = {"summary": summary, "personalization": dict(decs[-1], state=personal.json_safe(new_state.to_dict())),
+    out = {"summary": summary,
+           "personalization": dict(decs[-1], state=None if new_state is None else personal.json_safe(new_state.to_dict())),
            "frames": int(len(df)), "duration_s": float(df["time_s"].iloc[-1]), "saved": False}
     if user:
         try:
             sid = db.ensure_session(user["id"], exercise, "live", req.session_id)
             db.add_set(sid, user["id"], sets[0], target, req.pain_0_10, decs[-1])
-            db.save_state(user["id"], exercise, out["personalization"]["state"])
+            if out["personalization"]["state"] is not None:
+                db.save_state(user["id"], exercise, out["personalization"]["state"])
             out.update(session_id=sid, saved=True)
         except db.NotFound as e:
             raise HTTPException(404, str(e))

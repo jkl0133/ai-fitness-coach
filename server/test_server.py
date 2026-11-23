@@ -123,7 +123,7 @@ check("rows bad provider", rr({"provider": "x"}).status_code == 400)
 check("rows pain", rr({"context": {"pain_report": {"reported": True, "area": "무릎", "level_0_10": 8}}}).json()["feedback"].get("stopped_by_rule") == "pain")
 check("rows no knee col", c.post("/api/analyze-rows", json={"rows": [{"time_s": i / 30} for i in range(60)]}).status_code in (400, 422))
 check("rows exercise squat", rr({"exercise": "squat"}).json()["summary"]["exercise"] == "squat")
-check("rows exercise disabled", rr({"exercise": "lunge"}).status_code == 400)
+check("rows exercise disabled", rr({"exercise": "deadlift"}).status_code == 400)
 check("rows exercise unknown", rr({"exercise": "zzz"}).status_code == 400)
 check("csv exercise disabled", csv_post({"exercise": "pushup"}).status_code == 400)
 check("csv exercise ok", csv_post({"exercise": "squat"}).status_code == 200)
@@ -195,7 +195,7 @@ check("pain range", c.post("/api/analyze-set", json=dict(rows=set_rows(105), tar
 check("set no reps", c.post("/api/analyze-set", json=dict(rows=[dict(x, knee=170.0) for x in set_rows(105)], target_low=100, target_high=110)).status_code == 422)
 check("set bad state", c.post("/api/analyze-set", json=dict(rows=set_rows(105), target_low=100, target_high=110, state={"x": 1})).status_code == 400)
 check("set bad target", c.post("/api/analyze-set", json=dict(rows=set_rows(105), target_low=110, target_high=100)).status_code == 400)
-check("set lunge", c.post("/api/analyze-set", json=dict(rows=set_rows(105), target_low=100, target_high=110, exercise="lunge")).status_code == 400)
+check("set deadlift disabled", c.post("/api/analyze-set", json=dict(rows=set_rows(105), target_low=100, target_high=110, exercise="deadlift")).status_code == 400)
 check("set few rows", c.post("/api/analyze-set", json=dict(rows=set_rows(105)[:3], target_low=100, target_high=110)).status_code == 400)
 check("upload has personalization", rr({"target_low": 100, "target_high": 110}).json().get("personalization", {}).get("next_angle_range_deg") is not None)
 check("csv has personalization", "personalization" in csv_post({"target_low": "90", "target_high": "110"}).json())
@@ -400,6 +400,190 @@ check("stability: switch off -> profile untouched", db.get_stability(_uid, "squa
 del os.environ["FITCUE_STABILITY"]
 check("stability: profile deleted with account", c.delete("/api/me", headers=_HS).status_code == 200 and db.get_stability(_uid, "squat") is None)
 
+# ---- 런지: 깊이 목표(90°)를 쓰고, 안정성에 몸통 흔들림을 더한다. 협응(고관절-무릎)은 스쿼트 전용이라 건너뜀
+_ex = {e["id"]: e for e in c.get("/api/exercises").json()}
+check("lunge enabled, starts at 100, floor 90", _ex["lunge"]["enabled"] is True and _ex["lunge"]["target_depth"] == 100 and _ex["lunge"]["min_depth"] == 90
+      and _ex["deadlift"]["enabled"] is False)
+
+
+def lunge_rows(min_knee, sway=0.0, n=360):                   # sway: 몸통 각도를 사인파로 흔드는 진폭(도)
+    rows = bad_rows(min_knee)[:n]
+    for rw in rows:
+        rw["trunk"] = 10.0 + sway * np.sin(2 * np.pi * rw["time_s"] / 4.0)
+    return rows
+
+
+r = c.post("/api/analyze-set", json=dict(rows=lunge_rows(88), target_low=85, target_high=95, exercise="lunge"))
+check("lunge set works", r.status_code == 200, r.text[:160])
+_j = r.json(); _e = _j["summary"]["set_summary"][0]; _pz = _j["personalization"]
+check("lunge skips coordination", _e["stability_detail"]["coordination_reps"] == [] and _e["stability_detail"]["coordination_checked_reps"] == 0, str(_e["stability_detail"]))
+check("lunge keeps depth judgement", _e["reach_reps"] == _e["reps"] and _pz["next_angle_range_deg"] is not None and _pz["state"] is not None, str(_pz)[:160])
+check("lunge steady trunk -> no sway, good score", _e["stability_detail"]["trunk_sway_reps"] == [] and _e["stability_score"] >= 80, str(_e["stability_detail"]))
+r2 = c.post("/api/analyze-set", json=dict(rows=lunge_rows(88, sway=12), target_low=85, target_high=95, exercise="lunge"))
+_e2 = r2.json()["summary"]["set_summary"][0]
+check("lunge trunk sway flagged and lowers score", len(_e2["stability_detail"]["trunk_sway_reps"]) == _e2["reps"] and _e2["stability_score"] < _e["stability_score"] - 30, str(_e2["stability_detail"]))
+# 런지 목표는 90° 밑으로 내려가지 않는다 (목표를 다 채우는 깊은 세트를 여러 번 반복해도)
+_st, _tl, _th = None, 95, 105
+for _i in range(10):
+    _r = c.post("/api/analyze-set", json=dict(rows=lunge_rows(60), target_low=_tl, target_high=_th, exercise="lunge", state=_st)).json()
+    _st = _r["personalization"]["state"]; _tl, _th = _r["personalization"]["next_angle_range_deg"]
+check("lunge at floor: message says hold, not deeper", "더 깊게 올립니다" not in _r["personalization"]["message"] and _r["personalization"]["decision"] in ("maintain", "regress", "excluded", "progress"), _r["personalization"]["message"])
+check("lunge target never goes below 90", _tl >= 85 and _th >= 95 and (_tl + _th) / 2 >= 90, f"{_tl}-{_th}")
+_sq, _a, _b = None, 95, 105
+for _i in range(10):
+    _r = c.post("/api/analyze-set", json=dict(rows=set_rows(60), target_low=_a, target_high=_b, exercise="squat", state=_sq)).json()
+    _sq = _r["personalization"]["state"]; _a, _b = _r["personalization"]["next_angle_range_deg"]
+check("squat target is not capped at 90", (_a + _b) / 2 < 90, f"{_a}-{_b}")
+r = c.post("/api/analyze-set", json=dict(rows=bad_rows(88), target_low=85, target_high=95, exercise="squat"))
+check("squat still checks coordination, no trunk sway", len(r.json()["summary"]["set_summary"][0]["stability_detail"]["coordination_reps"]) > 0
+      and "trunk_sway_reps" not in r.json()["summary"]["set_summary"][0]["stability_detail"])
+# ---- 런지 발 위치(앞발·보폭·복귀) 판정: 발 열이 있을 때만 판정하고, 없으면(예전 CSV) 건너뛴다
+def foot_rows(heel_lift=0.0, slide=0.0, shake=0.0, ret_shift=0.0, n=420):
+    tt = np.arange(n) / 30
+    ph = np.clip((tt - 1.0) / 4.0, 0, 3.0)
+    kk = np.where(tt < 1.0, 178.0, 180 - 100 * (1 - np.cos(2 * np.pi * ph)) / 2)
+    kk = np.where(tt > 13.0, 178.0, kk)
+    out = []
+    for i in range(n):
+        x = tt[i]
+        out.append(dict(frame=i, time_s=float(x), side="left", knee=float(kk[i]), hip=float(kk[i] - 10),
+                        trunk=float(10 + 3 * np.sin(2 * np.pi * x / 4) + shake * np.sin(2 * np.pi * x * 2.2)), ankle=90.0,
+                        vis_shoulder=1.0, vis_hip=1.0, vis_knee=1.0, vis_ankle=1.0,
+                        torso=0.3, hip_x=0.5, nose_x=0.55, lank_x=float(0.62 + slide * np.sin(2 * np.pi * x * 1.5)), lank_y=0.8,
+                        rank_x=float(0.38 - (ret_shift if x > 12.6 else 0.0)), rank_y=0.8,
+                        lheel_y=float(0.80 - heel_lift * (1 - np.cos(2 * np.pi * min(max((x - 1.0) / 4.0, 0.0), 3.0))) / 2 * (1 < x < 13)), rheel_y=0.82,
+                        vis_lank=1.0, vis_rank=1.0, vis_lheel=1.0, vis_rheel=1.0))
+    return out
+
+
+def foot_set(**kw):
+    r = c.post("/api/analyze-set", json=dict(rows=foot_rows(**kw), target_low=95, target_high=105, exercise="lunge"))
+    return r.json()["summary"]["set_summary"][0] if r.status_code == 200 else {"error": r.text[:200]}
+
+
+_n = foot_set()
+check("lunge foot: clean set not flagged", _n.get("stability_score", 0) >= 95 and _n["stability_detail"]["front_foot_reps"] == [] and _n["stability_detail"]["return_reps"] == []
+      and _n["stability_detail"]["trunk_sway_reps"] == [] and _n["stability_detail"]["front_foot_checked_reps"] == _n["reps"] and isinstance(_n["stability_detail"]["stride_torso"], float), str(_n)[:200])
+_h = foot_set(heel_lift=0.06)
+check("lunge foot: heel lift flagged", len(_h["stability_detail"]["front_foot_reps"]) == _h["reps"] and _h["stability_detail"]["front_foot_causes"]["1"] == ["heel"] and _h["stability_score"] < _n["stability_score"] - 15, str(_h["stability_detail"])[:200])
+_fd = lambda d: c.post("/api/analyze-set", json=dict(rows=foot_rows(heel_lift=0.06), target_low=95, target_high=105, exercise="lunge", front_dir=d)).json()["summary"]["set_summary"][0]["stability_detail"]
+check("lunge foot: chosen front side is used for heel check", len(_fd(1)["front_foot_reps"]) >= 1 and "heel" in _fd(1)["front_foot_causes"][str(_fd(1)["front_foot_reps"][0])]
+      and not any("heel" in v for v in _fd(-1)["front_foot_causes"].values()), str(_fd(1))[:160] + str(_fd(-1))[:160])
+_s = foot_set(slide=0.06)
+check("lunge foot: foot sliding flagged", len(_s["stability_detail"]["front_foot_reps"]) == _s["reps"] and _s["stability_detail"]["front_foot_causes"]["1"] == ["slide"])
+_k = foot_set(shake=4.0)
+check("lunge trunk: repeated shake flagged (sudden/shake) and return unstable", len(_k["stability_detail"]["trunk_sway_reps"]) == _k["reps"] and "shake" in _k["stability_detail"]["trunk_causes"]["1"]
+      and len(_k["stability_detail"]["return_reps"]) == _k["reps"] and _k["stability_score"] < _n["stability_score"] - 30, str(_k["stability_detail"])[:240])
+_r = foot_set(ret_shift=0.12)
+check("lunge return: foot not returning flagged (last rep)", _r["stability_detail"]["return_reps"] == [_r["reps"]], str(_r["stability_detail"]["return_reps"]))
+def foot_sum(**kw):
+    return c.post("/api/analyze-set", json=dict(rows=foot_rows(**kw), target_low=95, target_high=105, exercise="lunge")).json()["summary"]
+
+
+_ev0 = foot_sum()
+check("lunge events: clean set adds no lunge events", not [e for e in _ev0["events"] if e["type"] in ("trunk_sway", "front_foot", "return")], str(_ev0["events"])[:200])
+_evh = foot_sum(heel_lift=0.06)
+_hf = [e for e in _evh["events"] if e["type"] == "front_foot"]
+check("lunge events: heel lift -> front_foot events (set/rep/joint/cause)", len(_hf) == _evh["set_summary"][0]["reps"] and _hf[0]["cause"] == ["heel"] and _hf[0]["joint"] == "foot" and _hf[0]["set"] == 1 and _hf[0]["rep"] == 1, str(_hf)[:200])
+_evk = foot_sum(shake=4.0)
+check("lunge events: shake -> trunk_sway and return events", {e["type"] for e in _evk["events"]} >= {"trunk_sway", "return"} and all(isinstance(e["rep"], int) for e in _evk["events"]), str(_evk["events"])[:240])
+_evr = foot_sum(ret_shift=0.12)
+check("lunge events: return event only on the last rep", [e["rep"] for e in _evr["events"] if e["type"] == "return"] == [_evr["set_summary"][0]["reps"]])
+from server import lunge as _lg
+_again = _lg.apply(_evh, pd.DataFrame(foot_rows(heel_lift=0.06)), {})       # 회차 구간을 주지 않으면 판정할 회차가 없다: 이전에 넣은 런지 이벤트만 사라지고 tremor/pause 는 남는다
+check("lunge events: re-apply replaces earlier lunge events, keeps others", not [e for e in _again["events"] if e["type"] in _lg.EVENT_TYPES], str(_again["events"])[:200])
+_evs = c.post("/api/analyze-set", json=dict(rows=set_rows(105), target_low=100, target_high=110, exercise="squat")).json()["summary"]
+check("squat events unaffected (no lunge event types)", not [e for e in _evs["events"] if e["type"] in ("trunk_sway", "front_foot", "return")])
+_old = c.post("/api/analyze-set", json=dict(rows=lunge_rows(88), target_low=95, target_high=105, exercise="lunge")).json()["summary"]["set_summary"][0]["stability_detail"]
+check("lunge without foot columns: foot checks skipped, no error", _old["front_foot_checked_reps"] == 0 and _old["return_reps"] == [] and _old["stride_torso"] is None)
+import pose_utils as _pu
+_xy = [(0.5, i / 40) for i in range(33)]
+_ft = _pu.foot_features(_xy, [1.0] * 33, "left", 720, 1280)
+check("pose_utils.foot_features columns", set(_ft) == set(_pu.FOOT_COLS) and abs(_ft["torso"] - 0.3) < 1e-6 and abs(_ft["lank_y"] - 27 / 40) < 1e-6, str(_ft))
+_ft2 = _pu.foot_features(_xy, [0.1] * 33, "left", 720, 1280)
+check("pose_utils.foot_features hides low visibility", all(np.isnan(_ft2[k]) for k in ("torso", "lank_x", "lheel_y", "hip_x", "nose_x")))
+# ---- 런지: 카메라에 가까운 쪽이 아니라 앞다리 무릎각을 쓴다 (엉덩이에서 가로로 더 먼 발목의 다리)
+def front_rows(near_extra=25.0, front_label="l"):
+    rows = foot_rows()
+    for rw in rows:
+        front_k = rw["knee"]                                 # 앞다리(깊게 구부림)
+        near_k = min(179.0, rw["knee"] + near_extra * (1 - (rw["knee"] - 80) / 100))   # 가까운 쪽(뒷다리)은 덜 구부림
+        rw["rank_x"] = 0.42 if rw["time_s"] <= 12.6 else rw["rank_x"]
+        rw["lknee"], rw["rknee"] = (front_k, near_k) if front_label == "l" else (near_k, front_k)
+        if front_label == "r":                               # 이름이 바뀐 경우: 오른발이 앞
+            rw["lank_x"], rw["rank_x"] = rw["rank_x"], rw["lank_x"]
+        rw["knee"] = near_k                                  # 브라우저가 고르는 '카메라와 가까운 쪽' 값 (서버가 앞다리 값으로 바꿔야 함)
+    return rows
+
+
+for _lab in ("l", "r"):
+    _fr = c.post("/api/analyze-set", json=dict(rows=front_rows(front_label=_lab), target_low=95, target_high=105, exercise="lunge")).json()["summary"]["set_summary"][0]
+    check(f"lunge front knee used (front={_lab})", abs(_fr["knee_angle"]["min"] - 80.0) < 1.5 and _fr["reps"] == 3, str(_fr["knee_angle"]))
+_sq = c.post("/api/analyze-set", json=dict(rows=front_rows(), target_low=105, target_high=115, exercise="squat")).json()["summary"]["set_summary"][0]
+check("squat keeps the camera-side knee (front rule is lunge only)", _sq["knee_angle"]["min"] > 95, str(_sq["knee_angle"]))
+def _front_seq(n=240):
+    """앞다리(왼쪽 x=0.62)는 깊게(~80°), 뒷다리(x=0.40)는 덜 구부림.  중간(프레임 90~140)에 왼·오른 이름이 서로 바뀐다 (MediaPipe 이름 뒤바뀜)."""
+    out = []
+    for i in range(n):
+        ph = np.clip((i - 30) / 120.0, 0, 1) if i < 150 else np.clip(1 - (i - 150) / 60.0, 0, 1)
+        fk, bk = 175 - 95 * np.sin(np.pi * ph) ** 1, 175 - 70 * np.sin(np.pi * ph)
+        f = dict(lknee=fk, rknee=bk, lank_x=0.66, rank_x=0.40 + 0.0 * i, hip_x=0.5 + 0.01 * np.sin(i / 7), torso=0.3)
+        if 90 <= i < 140:                                    # 이름이 바뀐 구간: 앞다리 정보가 right 쪽에 들어온다
+            f.update(lknee=bk, rknee=fk, lank_x=0.40, rank_x=0.66)
+        out.append(f)
+    return out
+
+
+_seq = _front_seq()
+_tr = _pu.FrontKneeTracker()
+_py = [_tr.update(f["lknee"], f["rknee"], f["lank_x"], f["rank_x"], f["hip_x"], f["torso"]) for f in _seq]
+_fk = [175 - 95 * np.sin(np.pi * (np.clip((i - 30) / 120.0, 0, 1) if i < 150 else np.clip(1 - (i - 150) / 60.0, 0, 1))) for i in range(len(_seq))]
+_mid = [i for i in range(45, 140)]                            # 방향이 정해진 뒤부터 이름이 바뀌어도 값이 앞다리 값을 그대로 따라간다
+check("front knee tracker: follows the front leg through label swap", all(abs(_py[i] - _fk[i]) < 1e-6 for i in _mid), str([round(_py[i] - _fk[i], 1) for i in _mid[::10]]))
+check("front knee tracker: no jumps (max frame-to-frame change small)", max(abs(np.diff(_py))) < 12, str(max(abs(np.diff(_py)))))
+check("front knee tracker: unknown feet -> nan", np.isnan(_pu.FrontKneeTracker().update(80, 100, float("nan"), 0.4, 0.5, 0.3)))
+_t2 = _pu.FrontKneeTracker()
+check("front knee tracker: standing -> average", _t2.update(170, 176, 0.52, 0.48, 0.5, 0.3) == 173.0 and _t2.leg is None)
+import subprocess as _sp, json as _js
+_node = _sp.run(["node", "--input-type=module", "-e", """import * as m from './server/static/fitcue_core.js';
+import fs from 'fs';
+m.configure({vis_threshold:0.5,down_th:130,up_th:160,smooth_window:5});
+const seq = JSON.parse(fs.readFileSync(0, 'utf8')); const tr = new m.FrontKneeTracker();
+console.log(JSON.stringify(seq.map(f => { const v = tr.update(f); return Number.isFinite(v) ? Math.round(v * 1e6) / 1e6 : null; })));"""],
+    input=_js.dumps(_seq), capture_output=True, text=True, cwd=str(Path(__file__).resolve().parent.parent))
+if _node.returncode == 0:
+    check("fitcue_core.FrontKneeTracker matches python for the whole sequence", all(abs(a_ - b_) < 1e-4 for a_, b_ in zip(_js.loads(_node.stdout), _py)), _node.stdout[:120])
+else:
+    check("node ran FrontKneeTracker", False, _node.stderr[:200])
+# 앞 방향을 사용자가 직접 알려 주면(front_dir) 자동 판별이 애매한 두 발 대칭 상황에서도 앞다리를 쓴다
+def sym_rows(front_label="l"):
+    rows = front_rows(front_label=front_label)
+    for rw in rows:                                          # 두 발이 엉덩이에서 같은 거리: 자동으로는 앞 방향을 못 정한다
+        a_, b_ = (0.62, 0.38)
+        if front_label == "l":
+            rw["lank_x"], rw["rank_x"] = a_, b_
+        else:
+            rw["lank_x"], rw["rank_x"] = b_, a_
+    return rows
+
+
+_auto = c.post("/api/analyze-set", json=dict(rows=sym_rows(), target_low=95, target_high=105, exercise="lunge")).json()["summary"]["set_summary"][0]
+_fix = c.post("/api/analyze-set", json=dict(rows=sym_rows(), target_low=95, target_high=105, exercise="lunge", front_dir=1)).json()["summary"]["set_summary"][0]
+_fix2 = c.post("/api/analyze-set", json=dict(rows=sym_rows("r"), target_low=95, target_high=105, exercise="lunge", front_dir=1)).json()["summary"]["set_summary"][0]
+_fix3 = c.post("/api/analyze-set", json=dict(rows=sym_rows("l"), target_low=95, target_high=105, exercise="lunge", front_dir=-1)).json()["summary"]["set_summary"][0]
+check("front_dir=1 (right is front): uses the leg on the right", abs(_fix["knee_angle"]["min"] - 80.0) < 1.5 and abs(_fix2["knee_angle"]["min"] - 80.0) < 1.5, f"{_fix['knee_angle']} {_fix2['knee_angle']}")
+check("front_dir=-1 picks the other leg (shallower back leg)", _fix3["knee_angle"]["min"] > 95, str(_fix3["knee_angle"]))
+check("front_dir auto on symmetric feet falls back to the average", 80 < _auto["knee_angle"]["min"] < 100, str(_auto["knee_angle"]))
+check("front_dir invalid -> 400", c.post("/api/analyze-set", json=dict(rows=sym_rows(), target_low=95, target_high=105, exercise="lunge", front_dir=5)).status_code == 400)
+_ft = _pu.FrontKneeTracker(1)
+check("fixed-direction tracker ignores standing reset", all(_ft.update(80, 100, 0.62, 0.38, 0.5, 0.3) == 80 for _ in range(20)) and _pu.FrontKneeTracker(-1).update(80, 100, 0.62, 0.38, 0.5, 0.3) == 100)
+_node2 = _sp.run(["node", "--input-type=module", "-e", """import * as m from './server/static/fitcue_core.js';
+m.configure({vis_threshold:0.5,down_th:130,up_th:160,smooth_window:5});
+const f = { lknee: 80, rknee: 100, lank_x: 0.62, rank_x: 0.38, hip_x: 0.5, torso: 0.3 };
+const a = new m.FrontKneeTracker(1), b = new m.FrontKneeTracker(-1), c = new m.FrontKneeTracker();
+let last; for (let i = 0; i < 20; i++) last = a.update(f);
+console.log(JSON.stringify([last, b.update(f), c.update({ ...f, lknee: 170, rknee: 174 })]));"""], capture_output=True, text=True, cwd=str(Path(__file__).resolve().parent.parent))
+check("fitcue_core fixed direction matches python", _node2.returncode == 0 and _js.loads(_node2.stdout) == [80, 100, 172], (_node2.stdout + _node2.stderr)[:200])
 # ---- 영상 업로드 끄기 (가벼운 배포용)
 check("health: video_upload default on", c.get("/api/health").json()["video_upload"] is True)
 os.environ["FITCUE_VIDEO_UPLOAD"] = "off"
