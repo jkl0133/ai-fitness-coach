@@ -374,9 +374,9 @@ function stabNote(sets) {
     f += (d.front_foot_reps || []).length; r += (d.return_reps || []).length;
   }
   const bits = [];
-  if (k) bits.push(`몸통이 많이 흔들린 ${k}회`);
-  if (f) bits.push(`앞발이 들리거나 움직인 ${f}회`);
-  if (r) bits.push(`올라오거나 돌아오는 중 불안정했던 ${r}회`);
+  if (k) bits.push(`몸통이 흔들리는 경향이 있는 ${k}회`);
+  if (f) bits.push(`앞발이 들리거나 움직인 것으로 보이는 ${f}회`);
+  if (r) bits.push(`올라오거나 돌아오는 중 불안정해 보이는 ${r}회`);
   if (c) bits.push(`몸통·무릎 움직임이 기준 패턴과 다른 ${c}회`);
   if (t) bits.push(`흔들리거나 멈춘 ${t}회`);
   return bits.length ? `<div class="note" style="margin:8px 0 0">안정성: ${bits.join(" · ")}이 있었어요.</div>` : "";

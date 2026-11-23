@@ -53,10 +53,10 @@ PROVIDERS = {"mock", "claude", "openai"}
 #       안정성의 협응(고관절-무릎) 판정은 스쿼트용이라 건너뛴다 (stab.py).
 EXERCISES = [
     {"id": "squat", "name": "스쿼트", "enabled": True, "joint": "knee", "view": "측면",
-     "target_depth": 110, "target_low": 105, "target_high": 115, "tip": "어깨~발목이 모두 보이게 옆에서 촬영하세요."},
+     "target_depth": 110, "target_low": 105, "target_high": 115, "tip": "카메라를 몸의 옆(측면)에 두고 어깨~발목이 모두 보이게 촬영하세요. 정면·대각선이면 판정이 부정확해요."},
     {"id": "lunge", "name": "런지", "enabled": True, "joint": "knee", "view": "측면", "trunk_sway": True, "front_knee": True,
      "target_depth": 100, "target_low": 95, "target_high": 105, "min_depth": 90,
-     "tip": "어깨~발목이 모두 보이게 옆에서 촬영하세요. 100°에서 시작해 점점 90°(정상 런지 깊이)까지 내려가고, 90° 밑으로는 목표를 낮추지 않습니다. 몸통은 세운 채 유지하세요."},
+     "tip": "카메라를 몸의 옆(측면)에 두고 어깨~발목이 모두 보이게 촬영하세요. 정면·대각선이면 판정이 부정확해요. 100°에서 시작해 점점 90°(정상 런지 깊이)까지 내려가고, 90° 밑으로는 목표를 낮추지 않습니다. 몸통은 세운 채 유지하세요."},
     {"id": "deadlift", "name": "데드리프트", "enabled": False},
     {"id": "pushup", "name": "푸시업", "enabled": False},
 ]
