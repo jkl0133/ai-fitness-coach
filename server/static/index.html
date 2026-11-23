@@ -194,7 +194,14 @@
 <section id="s-history" hidden>
  <h1>내 운동 기록</h1>
  <p class="sub" id="histSub"></p>
- <div id="histTabs"></div><div id="histChart"></div><div id="histList"></div>
+ <div id="histTabs"></div><div id="histChart"></div>
+ <div id="statBox" class="card" hidden>
+  <h2 style="margin-top:0">기간별 통계</h2>
+  <div style="margin-bottom:8px"><button type="button" class="btn s" data-per="week" style="width:auto;display:inline-block;margin:0 6px 0 0;padding:6px 14px">주간</button><button type="button" class="btn s" data-per="month" style="width:auto;display:inline-block;margin:0;padding:6px 14px">월간</button></div>
+  <div id="statBody"></div>
+  <p class="note">달성률 = 목표 범위에 도달한 횟수 ÷ 전체 횟수. 가동범위(ROM)와 안정성은 참고용 값이며 의학적으로 검증된 값은 아닙니다.</p>
+ </div>
+ <div id="histList"></div>
  <button class="btn s" id="bHistBack" type="button">← 돌아가기</button>
  <details class="card"><summary style="color:#fca5a5">계정 삭제</summary>
   <p class="note">계정과 모든 운동 기록(통증 입력 포함)이 지워지고 되돌릴 수 없어요.</p>
@@ -884,7 +891,7 @@ function renderHistory(list, filter) {
   if (list) { histAll = list; histFilter = filter || "all"; } else if (filter) histFilter = filter;
   $("histSub").textContent = `${me.name}님 · 기록 ${histAll.length}건`;
   if (!histAll.length) {
-    $("histTabs").innerHTML = ""; $("histChart").innerHTML = "";
+    $("histTabs").innerHTML = ""; $("histChart").innerHTML = ""; $("statBox").hidden = true;
     $("histList").innerHTML = `<div class="card"><p class="note" style="margin:0">아직 저장된 운동이 없어요. 로그인한 상태로 운동하면 여기에 쌓입니다.</p></div>`;
     return;
   }
@@ -905,11 +912,42 @@ function renderHistory(list, filter) {
     (x.pain ? ` · 통증 ${esc(x.pain.area)} ${esc(x.pain.level_0_10)}/10` : "") +
     (x.next_angle_range_deg ? `<br><small style="color:#86efac">다음 목표 ${Math.round(depthOf(x.next_angle_range_deg))}° 이하</small>` : "") +
     (x.coach_summary ? `<br><small style="color:var(--mut)">${esc(x.coach_summary)}</small>` : "") + `</div>`).join("");
+  if (statCache[statPer]) { loadStats(); }
 }
+let statPer = "week";
+const pad2 = n => String(n).padStart(2, "0");
+const mdKo = iso => { const [, m, d] = iso.split("-"); return `${+m}/${+d}`; };
+function statLabel(p) { return statPer === "month" ? `${p.start.slice(0, 4)}년 ${+p.start.slice(5, 7)}월` : `${mdKo(p.start)} ~ ${mdKo(p.end)}`; }
+function renderStats(list) {
+  const rows = (histFilter === "all" ? list : list.map(p => ({ ...p, exercises: p.exercises.filter(e => e.exercise === histFilter) })).filter(p => p.exercises.length));
+  if (!rows.length) { $("statBody").innerHTML = `<p class="note" style="margin:0">집계할 기록이 없어요.</p>`; return; }
+  const maxReps = Math.max(1, ...rows.map(p => p.exercises.reduce((a, e) => a + e.reps, 0)));
+  $("statBody").innerHTML = rows.map(p => {
+    const reps = p.exercises.reduce((a, e) => a + e.reps, 0), sess = p.exercises.reduce((a, e) => a + e.sessions, 0);
+    return `<div style="margin:0 0 12px"><b>${esc(statLabel(p))}</b> <small style="color:var(--mut)">운동한 날 ${p.active_days}일 · 세션 ${sess}회 · ${reps}회</small>
+      <div style="height:6px;border-radius:3px;background:#1e293b;margin:4px 0 6px"><div style="height:6px;border-radius:3px;background:#60a5fa;width:${Math.max(3, Math.round(100 * reps / maxReps))}%"></div></div>` +
+      p.exercises.map(e => `<div style="font-size:13px;color:var(--mut)"><span class="badge">${esc(exName(e.exercise))}</span> ${e.reps}회` +
+        (isNum(e.reach_rate) ? ` · 달성률 ${e.reach_rate}%` : "") + (e.deep_reps ? ` · ⚠ 너무 깊음 ${e.deep_reps}회` : "") +
+        (isNum(e.rom) ? ` · ROM ${Math.round(e.rom)}°` : "") + (isNum(e.stability) ? ` · 안정성 ${Math.round(e.stability)}점` : "") + `</div>`).join("") + `</div>`;
+  }).join("");
+}
+let statCache = {};
+async function loadStats() {
+  $("statBox").hidden = false;
+  document.querySelectorAll("#statBox button[data-per]").forEach(b => b.style.outline = b.dataset.per === statPer ? "2px solid #60a5fa" : "");
+  const key = statPer;
+  if (!statCache[key]) {
+    $("statBody").textContent = "불러오는 중…";
+    try { statCache[key] = await api("GET", `/api/me/summary?period=${key}&tz=${-new Date().getTimezoneOffset()}&count=${key === "month" ? 6 : 8}`); }
+    catch (e) { tokenExpired(e); $("statBody").innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  }
+  if (key === statPer) renderStats(statCache[key]);
+}
+$("statBox").onclick = e => { const b = e.target.closest("button[data-per]"); if (b) { statPer = b.dataset.per; loadStats(); } };
 $("histTabs").onclick = e => { const b = e.target.closest("button[data-ex]"); if (b) renderHistory(null, b.dataset.ex); };
 $("bHist").onclick = async () => {
-  show("s-history"); $("histList").textContent = "불러오는 중…"; $("histChart").innerHTML = ""; $("histTabs").innerHTML = "";
-  try { renderHistory(await api("GET", "/api/me/history?limit=60")); }
+  show("s-history"); $("histList").textContent = "불러오는 중…"; $("histChart").innerHTML = ""; $("histTabs").innerHTML = ""; $("statBox").hidden = true; statCache = {};
+  try { renderHistory(await api("GET", "/api/me/history?limit=60")); if (histAll.length) loadStats(); }
   catch (e) { tokenExpired(e); $("histList").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 };
 $("bHistBack").onclick = () => show("s-setup");

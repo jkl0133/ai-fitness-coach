@@ -250,6 +250,29 @@ hs = [x for x in h if x["id"] == sid][0]
 check("history numbers", hs["sets"] == 2 and hs["reps"] == 6 and hs["finished"] and hs["coach_summary"] and hs["min_knee"] is not None, str(hs))
 check("unfinished session listed", any(x["id"] == rs3["session_id"] and not x["finished"] for x in h))
 
+# 주간·월간 집계
+sw = c.get("/api/me/summary?period=week&tz=540", headers=HA).json()
+check("summary week shape", len(sw) >= 1 and sw[0]["reps"] >= 6 and sw[0]["active_days"] >= 1 and sw[0]["exercises"][0]["exercise"] == "squat", str(sw)[:300])
+check("summary week starts Monday", __import__("datetime").date.fromisoformat(sw[0]["start"]).weekday() == 0 and sw[0]["end"] > sw[0]["start"])
+sm = c.get("/api/me/summary?period=month", headers=HA).json()
+check("summary month = whole month", sm[0]["start"].endswith("-01") and sm[0]["reps"] >= sw[0]["reps"])
+check("summary bad period -> 422", c.get("/api/me/summary?period=year", headers=HA).status_code == 422)
+check("summary needs login", c.get("/api/me/summary").status_code in (401, 403))
+_su = db.create_user("집계사용자", "1234")["id"]
+for _iso, _ex in (("2026-11-01T16:00:00+00:00", "squat"), ("2026-11-02T10:00:00+00:00", "squat"), ("2026-11-09T01:00:00+00:00", "lunge"), ("2026-12-31T20:00:00+00:00", "squat")):
+    _s = db.ensure_session(_su, _ex, "live")
+    db.add_set(_s, _su, dict(reps=5, in_range_reps=4, reach_reps=3, deep_reps=1, knee_angle=dict(min=100), stability_score=80), [100, 110], None, None)
+    with db.conn() as cx:
+        cx.execute("UPDATE sessions SET started_at=? WHERE id=?", (_iso, _s))
+_w = db.summary(_su, "week", 540, 10)
+# 11/1 16:00 UTC = 11/2(월) 01:00 KST -> 11/2 주(월)에 합쳐진다. 11/9 는 다음 주. 12/31 20:00 UTC = 1/1(목) KST.
+check("summary tz: KST pushes Sunday-night UTC into Monday", [(p["start"], p["reps"]) for p in _w] == [("2026-12-28", 5), ("2026-11-09", 5), ("2026-11-02", 10)], str([(p["start"], p["reps"]) for p in _w]))
+_m = db.summary(_su, "month", 540, 10)
+check("summary month tz + year rollover", [(p["start"], p["end"]) for p in _m] == [("2027-01-01", "2027-01-31"), ("2026-11-01", "2026-11-30")], str([p["start"] for p in _m]))
+_e = [e for e in _w[2]["exercises"]][0]
+check("summary numbers", _e["reps"] == 10 and _e["reach_rate"] == 60 and _e["deep_reps"] == 2 and _e["rom"] == 80 and _e["stability"] == 80, str(_e))
+check("summary other user isolated", db.summary(_su + 1000, "week", 0, 8) == [])
+
 # 다른 사용자는 볼 수도 쓸 수도 없다
 tokB = sign(name="김철수", pin="5555").json()["token"]
 HB = {"Authorization": "Bearer " + tokB}
@@ -494,6 +517,17 @@ _again = _lg.apply(_evh, pd.DataFrame(foot_rows(heel_lift=0.06)), {})       # �
 check("lunge events: re-apply replaces earlier lunge events, keeps others", not [e for e in _again["events"] if e["type"] in _lg.EVENT_TYPES], str(_again["events"])[:200])
 _evs = c.post("/api/analyze-set", json=dict(rows=set_rows(105), target_low=100, target_high=110, exercise="squat")).json()["summary"]
 check("squat events unaffected (no lunge event types)", not [e for e in _evs["events"] if e["type"] in ("trunk_sway", "front_foot", "return")])
+import json as _json
+_gf = main.generate_feedback
+def _bad_json(*a, **k): raise _json.JSONDecodeError("Unterminated string", '{"summary": "5회 중 달성률', 20)
+main.generate_feedback = _bad_json
+_r = c.post("/api/coach", json=dict(summary={"session_id": "s", "exercise": "squat", "target": 110, "set_summary": [{"set": 1, "reps": 1, "reps_detail": [{"rep": 1, "min_knee": 100}], "pose_confidence": 0.9}], "events": []}, provider="claude", context={}))
+check("LLM 이 JSON 이 아닌 답을 보내면 요약 형식 오류가 아니라 코칭 응답 오류(502)로 알린다", _r.status_code == 502 and "코칭 응답" in _r.text and "형식이 올바르지 않습니다" not in _r.text, _r.text[:200])
+def _missing(*a, **k): raise ValueError("LLM 응답에 필드 누락: {'summary'}")
+main.generate_feedback = _missing
+_r = c.post("/api/coach", json=dict(summary={"session_id": "s", "exercise": "squat", "target": 110, "set_summary": [{"set": 1, "reps": 1, "reps_detail": [{"rep": 1, "min_knee": 100}], "pose_confidence": 0.9}], "events": []}, provider="claude", context={}))
+check("LLM 응답 필드 누락도 코칭 응답 오류(502)", _r.status_code == 502 and "필드 누락" in _r.text, _r.text[:200])
+main.generate_feedback = _gf
 _old = c.post("/api/analyze-set", json=dict(rows=lunge_rows(88), target_low=95, target_high=105, exercise="lunge")).json()["summary"]["set_summary"][0]["stability_detail"]
 check("lunge without foot columns: foot checks skipped, no error", _old["front_foot_checked_reps"] == 0 and _old["return_reps"] == [] and _old["stride_torso"] is None)
 import pose_utils as _pu

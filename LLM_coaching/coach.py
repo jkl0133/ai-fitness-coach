@@ -40,7 +40,6 @@ TOO_DEEP_MARGIN = 30.0     # 최저 무릎각이 '목표 깊이 - 이 값'보다
 # ---- 런지 기준 (앞무릎 내각) ----
 LUNGE_START_TARGET = 100.0  # 요약에 목표가 없을 때 쓰는 시작 목표
 LUNGE_MIN_TARGET = 90.0     # 이보다 깊은 목표는 안내하지 않음(목표가 더 작게 들어와도 90°로 올림)
-LUNGE_DEEP_LIMIT = 90.0     # 앞무릎 최저각이 이보다 작으면 '과하게 굽힘' 경고
 
 # 런지 전용 이벤트(step5 events). 감지 기준값은 직접 찍은 몇 세트로만 맞춘 임시값이라 문구는 단정하지 않는다.
 #   type: (플래그 이름, {cause: 설명})  ※ 딕셔너리 순서 = 부상 위험이 큰 순서
@@ -163,16 +162,16 @@ def analyze(summary: dict, ctx: dict) -> dict:
         flags.append(f"중간 멈춤(pause): {pause}회차")
     # (b) 목표 깊이 기준 (내각: 클수록 얕음)
     #     스쿼트 - 깊이 부족: 최저각 > 목표 깊이 / 너무 깊게: 최저각 < 목표 깊이 - 30°
-    #     런지   - 굽힘 부족: 앞무릎 최저각 > 목표 / 과하게 굽힘: 앞무릎 최저각 < 90°
+    #     런지   - 굽힘 부족: 앞무릎 최저각 > 목표 / 과하게 굽힘: 앞무릎 최저각 < 목표 - 30° (스쿼트와 같은 기준)
     #     (너무 깊은 회차도 횟수는 달성으로 세고 경고만)
     deep_limit = None
     if depth is not None:
-        deep_limit = LUNGE_DEEP_LIMIT if lunge else depth - TOO_DEEP_MARGIN
+        deep_limit = depth - TOO_DEEP_MARGIN      # 스쿼트·런지 모두: 목표보다 30° 넘게 깊으면 (목표 90°이면 60° 미만)
         too_deep = [rep for _, rep, m in rep_mins if m < deep_limit]
         too_shallow = [rep for _, rep, m in rep_mins if m > depth]
         if lunge:
             if too_deep:
-                flags.append(f"앞무릎 과하게 굽힘: {too_deep}회차 (앞무릎 최저각 < {deep_limit:g}°)")
+                flags.append(f"앞무릎 과하게 굽힘: {too_deep}회차 (앞무릎 최저각 < {deep_limit:g}°, 목표보다 {TOO_DEEP_MARGIN:g}° 초과)")
             if too_shallow:
                 flags.append(f"앞무릎 굽힘 부족: {too_shallow}회차 (앞무릎 최저각 > 목표 {depth:g}°)")
         else:
@@ -242,12 +241,12 @@ def call_claude(user_msg: str) -> str:
     client = anthropic.Anthropic()  # ANTHROPIC_API_KEY 환경변수 사용
     resp = client.messages.create(
         model=os.getenv("CLAUDE_MODEL", "claude-haiku-5-5"),
-        max_tokens=800,
-        temperature=0.3,
-        system=SYSTEM_PROMPT,
+        max_tokens=2000,
+        thinking={"type": "disabled"},      # 정해진 JSON 을 채우는 일이라 생각이 필요 없고, 생각 토큰이 max_tokens 를 먹어 답이 잘리는 것도 막는다
+        system=SYSTEM_PROMPT,               # (anthropic 2.x 는 temperature 인자를 받지 않는다)
         messages=[{"role": "user", "content": user_msg}],
     )
-    return resp.content[0].text
+    return "".join(b.text for b in resp.content if b.type == "text")   # 첫 블록이 thinking 일 수 있어 type 으로 고른다
 
 
 def call_openai(user_msg: str) -> str:
@@ -289,7 +288,7 @@ MOCK_CUES_LUNGE = {
     },
     "흔들림": ("내려갈 때 흔들림", "속도를 늦춰 3초 동안 천천히 내려가 보세요"),
     "중간 멈춤": ("동작 중간에 멈춤", "한 번에 끝까지 내려갔다가 바로 올라와 보세요"),
-    "앞무릎 과하게 굽힘": ("앞무릎이 90°보다 더 굽혀짐", "앞무릎이 직각쯤 되는 지점에서 멈추고 올라와 보세요"),
+    "앞무릎 과하게 굽힘": ("앞무릎이 목표보다 많이 굽혀진 것 같아요", "목표 각도 근처에서 멈추고 올라와 보세요"),
     "앞무릎 굽힘 부족": ("앞무릎 굽힘 부족", "뒤 무릎을 바닥 쪽으로 곧게 조금 더 내려 보세요"),
 }
 

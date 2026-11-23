@@ -309,3 +309,59 @@ def history(user_id: int, limit: int = 30) -> list:
                         next_angle_range_deg=None if r["next_low"] is None else [round(r["next_low"]), round(r["next_high"])],
                         pain=pain, coach_summary=(fb or {}).get("summary")))
     return out
+
+
+def summary(user_id: int, period: str = "week", tz_offset_min: int = 0, count: int = 8) -> list:
+    """주간(월요일 시작)·월간 집계 (새것부터, 운동별).  기록이 있는 기간만 나온다.
+
+    tz_offset_min: 사용자 시간대의 UTC 와의 차이(분, 한국 +540).  DB 시각은 UTC 라서 이 값으로 날짜를 나눈다.
+    """
+    off = timedelta(minutes=max(-840, min(840, int(tz_offset_min))))
+    with conn() as c:
+        rows = c.execute(
+            "SELECT s.id, s.exercise, s.started_at, COUNT(t.id) AS sets, COALESCE(SUM(t.reps),0) AS reps, "
+            " COALESCE(SUM(t.in_range_reps),0) AS in_range, SUM(t.reach_reps) AS reach, COUNT(t.reach_reps) AS reach_n, "
+            " COALESCE(SUM(t.deep_reps),0) AS deep, MIN(t.min_knee) AS min_knee, "
+            " SUM(t.stability_score) AS stab_sum, COUNT(t.stability_score) AS stab_n "
+            "FROM sessions s JOIN sets t ON t.session_id=s.id WHERE s.user_id=? GROUP BY s.id", (user_id,)).fetchall()
+    buckets = {}
+    for r in rows:
+        try:
+            local = datetime.fromisoformat(r["started_at"]) + off
+        except (TypeError, ValueError):
+            continue
+        if period == "month":
+            start = local.date().replace(day=1)
+        else:
+            start = local.date() - timedelta(days=local.weekday())
+        b = buckets.setdefault((start, r["exercise"]), dict(days=set(), sessions=0, sets=0, reps=0, in_range=0, reach=0, reach_ok=True,
+                                                            deep=0, min_knee=None, stab_sum=0.0, stab_n=0))
+        b["days"].add(local.date()); b["sessions"] += 1; b["sets"] += r["sets"]; b["reps"] += r["reps"]
+        b["in_range"] += r["in_range"]; b["deep"] += r["deep"]
+        if r["reach_n"] == r["sets"]:
+            b["reach"] += r["reach"] or 0
+        else:
+            b["reach_ok"] = False                      # 예전 기록(열 추가 전)이 섞이면 달성률은 비운다
+        if r["min_knee"] is not None and (b["min_knee"] is None or r["min_knee"] < b["min_knee"]):
+            b["min_knee"] = r["min_knee"]
+        b["stab_sum"] += r["stab_sum"] or 0; b["stab_n"] += r["stab_n"]
+    periods = {}
+    for (start, ex), b in buckets.items():
+        end = (start.replace(year=start.year + (start.month == 12), month=start.month % 12 + 1) - timedelta(days=1)) if period == "month" \
+            else start + timedelta(days=6)
+        p = periods.setdefault(start, dict(start=start.isoformat(), end=end.isoformat(), days=set(), sessions=0, reps=0, exercises=[]))
+        p["days"] |= b["days"]; p["sessions"] += b["sessions"]; p["reps"] += b["reps"]
+        p["exercises"].append(dict(
+            exercise=ex, sessions=b["sessions"], sets=b["sets"], reps=b["reps"], deep_reps=b["deep"],
+            reach_reps=b["reach"] if b["reach_ok"] else None,
+            reach_rate=round(100 * b["reach"] / b["reps"]) if b["reach_ok"] and b["reps"] else None,
+            min_knee=None if b["min_knee"] is None else round(b["min_knee"], 1),
+            rom=None if b["min_knee"] is None else round(180 - b["min_knee"], 1),
+            stability=round(b["stab_sum"] / b["stab_n"], 1) if b["stab_n"] else None))
+    out = []
+    for start in sorted(periods, reverse=True)[:max(1, min(int(count), 60))]:
+        p = periods[start]
+        p["active_days"] = len(p.pop("days"))
+        p["exercises"].sort(key=lambda e: e["exercise"])
+        out.append(p)
+    return out

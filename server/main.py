@@ -242,7 +242,13 @@ def make_feedback(summary: dict, ctx: dict, provider: str, ui_rule: bool = True)
     """ui_rule=True: 화면과 같은 판정(목표 깊이 이하 = 달성, 30° 넘게 더 깊으면 경고)으로 coach.py 가 지적하도록 요약 사본을 바꿔 넘긴다."""
     try:
         return generate_feedback(personal.for_coach(summary) if ui_rule else summary, ctx, provider)
-    except (KeyError, TypeError, ValueError, AttributeError) as e:   # 요약 JSON 의 형식이 맞지 않음
+    except json.JSONDecodeError as e:       # LLM 이 JSON 이 아닌 글(또는 도중에 잘린 JSON)을 보냄: 요약 형식 문제가 아니다
+        raise HTTPException(502, f"코칭 응답을 읽지 못했습니다(LLM 이 JSON 형식으로 답하지 않았거나 답이 중간에 잘렸어요): {e.msg} / 응답 앞부분: {e.doc[:150]!r}")
+    except ValueError as e:
+        if str(e).startswith("LLM 응답"):   # coach.py 가 검증에서 거부한 LLM 응답 (필드 누락 등)
+            raise HTTPException(502, f"코칭 응답 형식 오류: {e}")
+        raise HTTPException(422, f"세션 요약 형식이 올바르지 않습니다: {e!r}")
+    except (KeyError, TypeError, AttributeError) as e:   # 요약 JSON 의 형식이 맞지 않음
         raise HTTPException(422, f"세션 요약 형식이 올바르지 않습니다: {e!r}")
     except Exception as e:                  # LLM 호출 실패(키 없음·네트워크 등)
         raise HTTPException(502, f"코칭 생성 실패: {e}")
@@ -515,6 +521,15 @@ def me_state_reset(request: Request, exercise: str = "squat"):
 def me_history(request: Request, limit: int = 30):
     user = current_user(request, required=True)
     return db.history(user["id"], max(1, min(limit, 200)))
+
+
+@app.get("/api/me/summary", dependencies=[Depends(require_key)])
+def me_summary(request: Request, period: str = "week", tz: int = 0, count: int = 8):
+    """주간(월요일 시작)·월간 집계.  tz = 사용자 시간대 오프셋(분, 한국 540 — JS 의 -getTimezoneOffset())."""
+    user = current_user(request, required=True)
+    if period not in ("week", "month"):
+        raise HTTPException(422, "period 는 week 또는 month 여야 합니다.")
+    return db.summary(user["id"], period, tz, count)
 
 
 @app.delete("/api/me", dependencies=[Depends(require_key)])
